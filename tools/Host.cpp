@@ -12,9 +12,11 @@
 #include "Music.h"
 #include "../shared/Player.h"
 #include "../shared/Verb.h"
-#include <avrt.h>
 #include <complex>
-#pragma comment (lib, "avrt.lib")
+#if JUCE_WINDOWS
+ #include <avrt.h>
+ #pragma comment (lib, "avrt.lib")
+#endif
 using Proc = PLUGIN_SPACE::Processor;
 using Ed = PLUGIN_SPACE::Editor;
 
@@ -29,9 +31,11 @@ struct Player : juce::Thread
     Player (Proc& p, int b) : Thread ("audio"), proc (p), block (b), in (PLUGIN_SYNTH ? tool::Sound() : tool::drums (12)) {}
     void run() override
     {
+       #if JUCE_WINDOWS
         DWORD task = 0; AvSetMmThreadCharacteristicsW (L"Pro Audio", &task);
+       #endif
         juce::AudioBuffer<float> buf (2, block);
-        SYSTEMTIME st; GetLocalTime (&st); std::printf ("started %02d:%02d:%02d.%03d\n", st.wHour, st.wMinute, st.wSecond, st.wMilliseconds);
+        std::printf ("started %s\n", juce::Time::getCurrentTime().formatted ("%H:%M:%S").toRawUTF8());
         double next = tf::nowMs(); long at = 0; const double each = block / 48.0;
         while (! threadShouldExit())
         {
@@ -43,7 +47,7 @@ struct Player : juce::Thread
             worst = std::max (worst, took); total += took; ++count; over += took > each; peak = std::max (peak, (double) buf.getMagnitude (0, block));
             if (const int l = proc.stats.late.load(); l != lateWas) { if (when.size() < 24) when.push_back ({ at / 48000.0, l - lateWas, took }); lateWas = l; }
             at += block; next += each;
-            while (tf::nowMs() < next) { if (next - tf::nowMs() > 2.5) Sleep (1); else _mm_pause(); }
+            while (tf::nowMs() < next) { if (next - tf::nowMs() > 2.5) juce::Thread::sleep (1); else tf::breathe(); }
         }
     }
     void notes (juce::MidiBuffer& m, long at)
@@ -295,13 +299,13 @@ int main (int argc, char** argv)
         }
         {
             Proc p; p.setNonRealtime (true); start (p); const double before = play (p, 2, true, 0, true);
-            auto g = tf::Gpu::get(); tf::Com<ID3D12Device5> d; const bool can = SUCCEEDED (g->device.As (&d)); if (can) d->RemoveDevice(); d.Reset(); const bool lost = g->lost(); g.reset();
+            auto g = tf::Gpu::get(); const bool can = g->testLose(), lost = g->lost(); g.reset();
             play (p, 1, true); const double after = play (p, 1, true);
             say (can && lost && after != 999.0 && (PLUGIN_SYNTH ? after < before - 35 /* only the hall rings on */ : after < before + 6 && after > -60), "card gone: " + juce::String (before, 1) + " dB before, " + juce::String (after, 1) + " a second later");
             start (p); const double back = play (p, 2, true, 0, true); say (p.ready && std::abs (back - before) < 1.5, "and back after prepare: " + juce::String (back, 1) + " dB  " + p.trouble);
             // the same with a window open
             auto ed = std::make_unique<Ed> (p); pump (600);
-            g = tf::Gpu::get(); if (SUCCEEDED (g->device.As (&d))) d->RemoveDevice(); d.Reset(); g.reset(); pump (500);
+            g = tf::Gpu::get(); g->testLose(); g.reset(); pump (500);
             start (p); const double again = play (p, 2, true, 0, true); say (p.ready && std::abs (again - before) < 1.5, "the same with the window open: " + juce::String (again, 1) + " dB  " + p.trouble);
             ed.reset(); ed = std::make_unique<Ed> (p); pump (900); say (ed->pictureMs() > 0, "a new window draws");
         }

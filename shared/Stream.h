@@ -67,7 +67,13 @@ public:
     // at once, or there is no time left to work in: measured, that made exactly one chunk late in every block
     // And never less than two for something that is played or lies on a whole mix: a card with little to do is clocked down by its
     // driver, and the same job was seen to go from 0.23 to 1.60 ms from one minute to the next
-    static int graceFor (int block, int chunkSize, int least = 2) { return std::max (least, (block + chunkSize - 1) / chunkSize); }
+    // A Mac's chip slows down even more to save power: on an M4 Pro 14 of 4,675 chunks came back later than after two, so it gets three
+   #if defined (__APPLE__)
+    static constexpr int kLeast = 3;
+   #else
+    static constexpr int kLeast = 2;
+   #endif
+    static int graceFor (int block, int chunkSize, int least = kLeast) { return std::max (least, (block + chunkSize - 1) / chunkSize); }
     static std::atomic<int>& testLate() { static std::atomic<int> n { 0 }; return n; }     // checks only: treat this many chunks as late
     static bool pretendLate() { int n = testLate().load(); return n > 0 && testLate().compare_exchange_strong (n, n - 1); }
     static int slotsFor (int graceChunks) { return graceChunks + 3; }

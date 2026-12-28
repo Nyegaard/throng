@@ -31,7 +31,7 @@ bool Engine::carry()
         std::memcpy (boat.as<uint8_t>() + a + b + one * k, whole.data(), one);
     }
     tf::Line trip (gpu, gpu->picture.Get(), 1, 256, 256); if (! trip.good()) return false;
-    trip.record ([&] (tf::Recorder& r, int) { r.list->CopyBufferRegion (links.res.Get(), 0, boat.res.Get(), 0, a); r.list->CopyBufferRegion (nodes.res.Get(), 0, boat.res.Get(), a, b); r.list->CopyBufferRegion (maps.res.Get(), 0, boat.res.Get(), a + b, m); });
+    trip.record ([&] (tf::Recorder& r, int) { r.carry (links, 0, boat, 0, a); r.carry (nodes, 0, boat, a, b); r.carry (maps, 0, boat, a + b, m); });
     trip.send (0); return trip.wait (0, 4000, false);
 }
 
@@ -43,7 +43,7 @@ bool Engine::prepare (double rate, int longestBlock)
     if (! gpu) { auto g = tf::Gpu::get(); std::lock_guard<std::mutex> l (pictureLock); gpu = g; }
     if (! gpu) return false;
     // the folds are added up by the first 32 threads together, which takes a card that runs at least 32 side by side
-    D3D12_FEATURE_DATA_D3D12_OPTIONS1 can {}; if (FAILED (gpu->device->CheckFeatureSupport (D3D12_FEATURE_D3D12_OPTIONS1, &can, sizeof (can))) || ! can.WaveOps || can.WaveLaneCountMin < 32) { tf::Gpu::complain ("this one takes fewer than 32 numbers at a time, and the throats need 32"); return false; }
+    if (! gpu->wide()) { tf::Gpu::complain ("this one takes fewer than 32 numbers at a time, and the throats need 32"); return false; }
     const int refused = gpu->fails;
     halved = rate > 60000; sr = halved ? rate * 0.5 : rate; perSample = sr < 47000 ? 4 : 3; steps = kChunk * perSample; const int chunk = kChunk * (halved ? 2 : 1);
     kMouth = gpu->kernel (g_tg_mouth, sizeof (g_tg_mouth)); kSing = gpu->kernel (g_tg_sing, sizeof (g_tg_sing)); if (speaks()) kTalk = gpu->kernel (g_tg_talk, sizeof (g_tg_talk));
@@ -117,7 +117,7 @@ void Engine::begin (int key, float velocity, float late, int only, float fine, c
 {
     const auto speak = [&] (Voice& v, bool cold, const Controls& c1) { if (! word && ! v.talks) return; const Syllable now1 = ! word ? Syllable {} : cold || ! v.talks ? *word : joined (v.word, *word); const float ahead = word ? leads (now1) : 0; v.opener = ! v.talks; if (! v.talks) { v.atX = v.x; v.atY = v.y; } v.talks = true; v.cold = cold; v.fromX = v.atX; v.fromY = v.atY; v.word = now1; v.word.every *= 1 - 0.15f * (float) (v.seed >> 7 & 255) / 255;          // nobody rolls quite as fast as the next. Never slower, or the first strike would come before the key
         v.atX = v.word.x < 0 ? c1.across : v.word.x; v.atY = v.word.y < 0 ? c1.open : v.word.y; if (cold) { v.fromX = v.atX; v.fromY = v.atY; } v.tick = -ahead; v.ahead = ahead; v.tock = 0; v.since = -ahead; };
-    const auto& c = only < 0 ? live : lanes[(size_t) only].c; const auto& t = only < 0 ? tune : lanes[(size_t) only].t; auto& luck = only < 0 ? rng : lanes[(size_t) only].rng; const auto dice = [&] { return std::uniform_real_distribution<float> (-1.f, 1.f) (luck); }; const auto mine = [&] (int k) { return only < 0 || k % kLanes == only; }; const int want = std::clamp (c.people, 1, kMost); int found = 0; const auto sing = [&] (Voice& v) { v.key = key; v.velocity = velocity; v.held = true; v.began = v.over = false; v.order = ++count; v.wait = late + c.spread * 0.03f * (1 + dice()); };
+    const auto& c = only < 0 ? live : lanes[(size_t) only].c; const auto& t = only < 0 ? tune : lanes[(size_t) only].t; auto& luck = only < 0 ? rng : lanes[(size_t) only].rng; const auto dice = [&] { return roll (luck); }; const auto mine = [&] (int k) { return only < 0 || k % kLanes == only; }; const int want = std::clamp (c.people, 1, kMost); int found = 0; const auto sing = [&] (Voice& v) { v.key = key; v.velocity = velocity; v.held = true; v.began = v.over = false; v.order = ++count; v.wait = late + c.spread * 0.03f * (1 + dice()); };
     // whoever has just let go of another note slides over to this one, in the same breath
     if (c.glide > 0.005f) for (auto& v : voices) if (found < want && mine ((int) (&v - voices.data())) && v.on && ! v.held && v.let < 0.12f && std::abs (v.to - key) < 13 && ! (v.talks && v.word.off[0] && v.tock > 0.012f)) { v.from = v.from + (v.to - v.from) * gone (v, c, t); v.to = (float) key + fine; v.slid = 0; sing (v); v.since = 0; ++found; v.steerFor = 0; if (v.talks || word) { speak (v, false, c); v.slid = std::min (0.f, 0.07f - v.ahead); }
         if (t.meets > 0 && std::abs (v.to - v.from) > 0.3f)
