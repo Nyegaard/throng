@@ -44,7 +44,7 @@ static std::vector<Scene> scenes (const std::vector<uint8_t>& tape)
 }
 
 struct Kernels { int threads = 0; id<MTLComputePipelineState> sing = nil, talk = nil; };
-struct Got { std::vector<double> run, round; std::vector<float> mix; int late = 0; bool broke = false; };
+struct Got { std::vector<double> run, round; std::vector<float> mix; int late = 0, asked = 0; bool broke = false; };          // asked: with the ones that were skipped because the chip was still busy, which count as late
 static double part (std::vector<double> v, double at) { if (v.empty()) return 0; std::sort (v.begin(), v.end()); return v[std::min (v.size() - 1, (size_t) (at * (double) v.size()))]; }
 
 struct Card
@@ -94,7 +94,7 @@ struct Card
     // live: a chunk every 5.33 ms, whether the last one is done or not, as when it is played. Otherwise one after the other, as fast as it goes
     Got sing (const Scene& s, const Kernels& k, int most, int count, bool live)
     {
-        Got g; std::mutex lock; Got* const gp = &g; std::mutex* const lp = &lock; auto busy = std::make_shared<std::array<std::atomic<bool>, kSlots>>(); for (auto& b : *busy) b = false; count = std::min (count, (int) s.chunks.size());
+        Got g; std::mutex lock; Got* const gp = &g; std::mutex* const lp = &lock; auto busy = std::make_shared<std::array<std::atomic<bool>, kSlots>>(); for (auto& b : *busy) b = false; g.asked = count = std::min (count, (int) s.chunks.size());
         @autoreleasepool { id<MTLCommandBuffer> c = [queue commandBuffer]; id<MTLBlitCommandEncoder> e = [c blitCommandEncoder]; for (id<MTLBuffer> b : { state, mouths, heard, folds }) [e fillBuffer:b range:NSMakeRange (0, b.length) value:0]; [e endEncoding]; [c commit]; [c waitUntilCompleted]; }
         mach_timebase_info_data_t tb; mach_timebase_info (&tb); const double t0 = nowMs() + 20; id<MTLCommandBuffer> last = nil;
         for (int i = 0; i < count && ! g.broke; ++i) @autoreleasepool
@@ -159,7 +159,7 @@ int main (int argc, const char** argv)
             for (int n : w ? std::vector<int> { 1, 4, 8, 12, 16 } : std::vector<int> { 1, 4, 8, 12, 16, 20, 24, 32, 40, 44 })
             {
                 const auto a = card.sing (all[w], k, n, quick ? 40 : 200, false), b = card.sing (all[w], k, n, quick ? 60 : 375, true); if (a.broke || b.broke) continue;
-                say ("  %2d singers %10.2f ms %11.2f ms %7.2f ms %11.2f ms %4d of %d\n", n, part (a.run, 0.5), part (b.run, 0.5), part (b.run, 0.99), part (b.round, 0.5), b.late, (int) b.run.size());
+                say ("  %2d singers %10.2f ms %11.2f ms %7.2f ms %11.2f ms %4d of %d\n", n, part (a.run, 0.5), part (b.run, 0.5), part (b.run, 0.99), part (b.round, 0.5), b.late, b.asked);
             }
         }
         say ("\nFor comparison, an RTX 4070 on Windows, flat out: 0.95 ms for 44 singers on vowels, 3.07 ms for 16 with words.\n%s\nPlease send back throng-timing.txt, which lies beside this program. sanctus-on-this-mac.wav is what it sang (no room, no polish).\n", same ? "It sings the same here as on Windows." : "Something here is not the same as on Windows.");
