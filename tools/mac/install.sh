@@ -10,8 +10,10 @@ echo "Installed:"
 put Throng.vst3 "$P/VST3"
 put Throng.component "$P/Components"
 xattr -dr com.apple.quarantine Throng.app 2>/dev/null || true
-# macOS keeps a list of Audio Units and doesn't notice a new one until this small helper has started again, which it does by itself
+# macOS keeps a list of Audio Units, and only looks again once this small helper of its own has started anew. So: restart it, then ask until Throng is on the list
+printf "Waiting for macOS to notice the Audio Unit "; n=0
 killall AudioComponentRegistrar 2>/dev/null || true
-sleep 3
+until auval -a 2>/dev/null | grep -q "Thrg Thsf" || [ $n -ge 10 ]; do n=$((n + 1)); printf "."; sleep 2; if [ $n = 5 ]; then killall AudioComponentRegistrar 2>/dev/null || true; fi; done
+if [ $n -lt 10 ]; then echo " done"; else echo; echo "It hasn't yet. If Logic or GarageBand don't find Throng, log out of your Mac and in again. The VST3 is there either way."; fi
 echo; echo "Throng.app in this folder plays by itself: it can be opened now."
 echo "In your music program, look for new plugins, or start it again."

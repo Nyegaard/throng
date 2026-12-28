@@ -536,7 +536,7 @@ int main (int argc, char** argv)
                     p.wavs.struck (0, 45, 0.9f); p.wavs.begin (E::Note, 0); const double took = wait (p); const auto g = load (p.wavs.latest()); size_t first = 0; while (first < g.s.size() && std::abs (g.s.l[first]) < 0.001f) ++first;
                     say (g.s.size() > 9600 && first < 4800 && rms (g.s.l, g.s.size() - 480, g.s.size()) < -65, p.wavs.latest().getFileName() + ": " + juce::String ((double) g.s.size() / 48000, 1) + " s, made in " + juce::String (took, 1) + ", sounds after " + juce::String ((double) first / 48, 1) + " ms");
                     const auto was = p.wavs.latest(); p.wavs.begin (E::Once, 1); pump (300); const bool on = p.wavs.busy(); const float far1 = p.wavs.progress(); p.wavs.cancel(); const double gone = wait (p); say (on && gone < 2 && p.wavs.latest() == was && p.wavs.trouble().isEmpty(), "stopped at " + juce::String (100 * far1, 0) + "%, in " + juce::String (gone, 2) + " s, no file");
-                    p.wavs.elsewhere = juce::File ("Q:\\nowhere\\at all"); p.wavs.begin (E::Note, 0); wait (p); say (p.wavs.trouble().isNotEmpty(), "a folder that isn't there: " + p.wavs.trouble());
+                    p.wavs.elsewhere = juce::File (JUCE_WINDOWS ? "Q:\\nowhere\\at all" : "/System/nowhere/at all"); p.wavs.begin (E::Note, 0); wait (p); say (p.wavs.trouble().isNotEmpty(), "a folder that isn't there: " + p.wavs.trouble());
                 }
                 if (P probe; probe.apvts.getParameter ("arp") != nullptr)
                 {
