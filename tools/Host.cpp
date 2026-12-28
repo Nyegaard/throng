@@ -326,6 +326,23 @@ int main (int argc, char** argv)
             say (true, "40 windows opened and closed, 20 changes of rate under an open one");
         }
     }
+    if (part == "typed")
+    {
+        // what a knob shows can be typed back, and gives the same knob position; and the ways people write numbers
+        Proc p; int knobs = 0, bad = 0;
+        for (auto* q : p.getParameters()) if (auto* w = dynamic_cast<juce::RangedAudioParameter*> (q))
+        {
+            ++knobs; int off = 0; juce::String eg;
+            for (int i = 0; i <= 400; ++i) { const float v = i / 400.f, back = w->getValueForText (w->getText (v, 64)); if (w->getText (back, 64) != w->getText (v, 64) && std::abs (back - v) > .004f) { ++off; eg = w->getText (v, 64) + " gives " + w->getText (back, 64); } }
+            if (off > 0) { ++bad; std::printf ("   %s: %d of 401, such as %s\n", w->paramID.toRawUTF8(), off, eg.toRawUTF8()); }
+        }
+        std::printf ("%s  %s: %d of %d knobs don't understand what they show\n", bad ? "FAIL" : "ok  ", PLUGIN_TITLE, bad, knobs);
+        struct Case { int kind; const char* typed; float lo, hi, is; }; int wrong = 0, all = 0;
+        for (const auto& c : { Case { fam::Pct, "40%", 0, 1, .4f }, { fam::Pct, " 40 ", 0, 1, .4f }, { fam::Pct, "250%", 0, 1, 1 }, { fam::Pct, "160 %", .75f, 4, 1.6f }, { fam::Pct, "hello", 0, 1, .7f }, { fam::Bip, "-30%", -1, 1, -.3f }, { fam::Sec, "250 ms", .01f, 4, .25f }, { fam::Sec, "250", .01f, 4, .25f }, { fam::Sec, "0,5 s", .01f, 4, .5f }, { fam::Sec, "2", .01f, 4, 2 },
+                               { fam::Hz, "1.5 kHz", 20, 20000, 1500 }, { fam::Hz, "open", 20, 20000, 20000 }, { fam::Db, "-12,5", -30, 6, -12.5f }, { fam::Metres, "45 cm", .15f, 3, .45f }, { fam::FineMs, "1.2 s", 5, 2000, 1200 }, { fam::Ratio, "4 : 1", 1, 100, 4 }, { fam::Powers, "65,536", 0, 20, 16 }, { fam::Far, "1.5 km", 100, 8000, 1500 } })
+        { ++all; const float got = fam::read (c.kind, c.typed, c.lo, c.hi, .7f); if (std::abs (got - c.is) > .001f * std::max (1.f, std::abs (c.is))) { ++wrong; std::printf ("   \"%s\" is read as %g, not %g\n", c.typed, got, c.is); } }
+        std::printf ("%s  %d of %d ways to write a number are misread\n", wrong ? "FAIL" : "ok  ", wrong, all);
+    }
     if (part == "knobs")
     {
         // every knob jerked from one end to the other while a chord sounds (knobs [preset] [id]): does it click? The sharpest corner right then, against the sharpest

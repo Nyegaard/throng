@@ -21,25 +21,60 @@ struct Def
     std::optional<float> before {};    // what a song saved before this knob existed gets, if that isn't the default
 };
 
+// the steps from ms to s and so on lie where the rounding does, or a value a hair under 1 s would read 1000 ms
 inline juce::String show (int kind, float v)
 {
     switch (kind)
     {
         case Bip:   return (v > 0.005f ? "+" : "") + juce::String (juce::roundToInt (v * 100)) + "%";
-        case Hz:    return v >= 19500.f ? juce::String ("Open") : v >= 1000 ? juce::String (v / 1000.f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
-        case Sec:   return v < 1.f ? juce::String (juce::roundToInt (v * 1000.f)) + " ms" : juce::String (v, 1) + " s";
+        case Hz:    return v >= 19500.f ? juce::String ("Open") : v >= 999.5f ? juce::String (v / 1000.f, 1) + " kHz" : juce::String (juce::roundToInt (v)) + " Hz";
+        case Sec:   return v < 0.9995f ? juce::String (juce::roundToInt (v * 1000.f)) + " ms" : juce::String (v, 1) + " s";
         case Ms:    return juce::String (juce::roundToInt (v)) + " ms";
         case Db:    return (v > 0.05f ? "+" : "") + juce::String (v, 1) + " dB";
         case Cents: return juce::String (juce::roundToInt (v)) + " ct";
-        case Metres: return v < 1.f ? juce::String (juce::roundToInt (v * 100)) + " cm" : juce::String (v, 1) + " m";
-        case Ratio: return v > 60.f ? juce::String ("Wall") : juce::String (v, v < 10 ? 1 : 0) + " : 1";
-        case FineMs: return v < 1.f ? juce::String (v, 2) + " ms" : v < 10.f ? juce::String (v, 1) + " ms" : v < 1000.f ? juce::String (juce::roundToInt (v)) + " ms" : juce::String (v / 1000.f, 1) + " s";
+        case Metres: return v < 0.995f ? juce::String (juce::roundToInt (v * 100)) + " cm" : juce::String (v, 1) + " m";
+        case Ratio: return v > 60.f ? juce::String ("Wall") : juce::String (v, v < 9.95f ? 1 : 0) + " : 1";
+        case FineMs: return v < 0.995f ? juce::String (v, 2) + " ms" : v < 9.95f ? juce::String (v, 1) + " ms" : v < 999.5f ? juce::String (juce::roundToInt (v)) + " ms" : juce::String (v / 1000.f, 1) + " s";
         case Rain:  return (v < 9.95f ? juce::String (v, 1) : juce::String (juce::roundToInt (v))) + " mm/h";
         case Far:   return v < 995 ? juce::String (juce::roundToInt (v / 10) * 10) + " m" : juce::String (v / 1000, 1) + " km";
         case HowMany: if (v > 18.9f) return "All"; return show (Powers, v);
         case Powers: { const auto n = (juce::int64) std::llround (std::exp2 ((double) v)); auto s = juce::String (n); for (int i = s.length() - 3; i > 0; i -= 3) s = s.substring (0, i) + "," + s.substring (i); return s; }
         default:    return juce::String (juce::roundToInt (v * 100)) + "%";
     }
+}
+
+// the way back: what somebody types over a value. Whatever show writes is understood, and a bare number is taken in the unit that is shown
+inline float read (int kind, const juce::String& typed, float lo, float hi, float otherwise)
+{
+    const bool counts = kind == Powers || kind == HowMany; auto s = typed.trim().toLowerCase().replaceCharacter (juce::juce_wchar (0x2212), '-');
+    if ((kind == Hz && s.startsWith ("open")) || (kind == Ratio && s.startsWith ("wall")) || (kind == HowMany && s.startsWith ("all"))) return hi;
+    s = counts ? s.removeCharacters (", ") : s.replaceCharacter (',', '.');          // 65,536 is one number, and 0,5 is a half
+    const auto unit = s.trimCharactersAtStart ("+-.0123456789 "); if (! s.containsAnyOf ("0123456789")) return otherwise;
+    float v = s.trimCharactersAtStart ("+ ").getFloatValue(); const bool bare = unit.isEmpty(), k = unit.startsWithChar ('k');
+    switch (kind)
+    {
+        case Hz: case Far: if (k) v *= 1000; break;
+        case Sec: if (unit.startsWith ("ms") || (bare && v > hi)) v /= 1000; break;          // short ones are shown in ms, so a bare 250 means that
+        case Ms: case FineMs: if (unit.startsWithChar ('s')) v *= 1000; break;
+        case Metres: if (unit.startsWith ("cm") || (bare && v > hi)) v /= 100; break;
+        case Powers: case HowMany: v = v * (k ? 1000.f : 1.f) >= 1.f ? std::log2 (v * (k ? 1000.f : 1.f)) : lo; break;
+        case Db: case Cents: case Ratio: case Rain: break;
+        default: v /= 100;
+    }
+    return juce::jlimit (lo, hi, v);
+}
+
+// a row of names and the blends between them: "Bronze +30" is a bit past Bronze
+inline juce::String showBetween (const juce::StringArray& names, float v)
+{
+    const int i = juce::jlimit (0, names.size() - 1, juce::roundToInt (v)); const float off = v - (float) i;
+    return names[i] + (std::abs (off) < 0.06f ? "" : off > 0 ? " +" + juce::String (juce::roundToInt (off * 100)) : " " + juce::String (juce::roundToInt (off * 100)));
+}
+inline float readBetween (const juce::StringArray& names, const juce::String& typed, float lo, float hi, float otherwise)
+{
+    int best = -1; const auto s = typed.trim();
+    for (int i = 0; i < names.size(); ++i) if (s.startsWithIgnoreCase (names[i]) && (best < 0 || names[i].length() > names[best].length())) best = i;
+    return best < 0 ? otherwise : juce::jlimit (lo, hi, (float) best + s.substring (names[best].length()).removeCharacters ("+ %").getFloatValue() / 100);
 }
 
 class Base : public juce::AudioProcessor
@@ -116,14 +151,10 @@ private:
             {
                 juce::NormalisableRange<float> r (d.lo, d.hi);
                 if (d.centre > 0.f) r.setSkewForCentre (d.centre);
-                const int kind = d.kind; const auto names = d.choices;
-                l.add (std::make_unique<juce::AudioParameterFloat> (pid, d.name, r, d.def,
-                    juce::AudioParameterFloatAttributes().withStringFromValueFunction ([kind, names] (float v, int)
-                    {
-                        if (kind != Between) return show (kind, v);
-                        const int i = juce::jlimit (0, names.size() - 1, juce::roundToInt (v)); const float off = v - (float) i;
-                        return names[i] + (std::abs (off) < 0.06f ? "" : off > 0 ? " +" + juce::String (juce::roundToInt (off * 100)) : " " + juce::String (juce::roundToInt (off * 100)));
-                    })));
+                const int kind = d.kind; const auto names = d.choices; const float lo = d.lo, hi = d.hi, def = d.def;
+                l.add (std::make_unique<juce::AudioParameterFloat> (pid, d.name, r, d.def, juce::AudioParameterFloatAttributes()
+                    .withStringFromValueFunction ([kind, names] (float v, int) { return kind == Between ? showBetween (names, v) : show (kind, v); })
+                    .withValueFromStringFunction ([kind, names, lo, hi, def] (const juce::String& t) { return kind == Between ? readBetween (names, t, lo, hi, def) : read (kind, t, lo, hi, def); })));
             }
         }
         return l;

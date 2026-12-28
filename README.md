@@ -72,7 +72,7 @@ cmake --build build --config Release --parallel --target Throng_VST3 Throng_Stan
 
 Then copy the folder `build\Throng_artefacts\Release\VST3\Throng.vst3` to `C:\Program Files\Common Files\VST3`.
 
-`ThrongHost` is a pretend host that needs a graphics card. `ThrongHost extras`, `mishaps`, `state`, `wavs`, `knobs` and `after` check the plugin, `live 10` plays in
+`ThrongHost` is a pretend host that needs a graphics card. `ThrongHost extras`, `mishaps`, `state`, `wavs`, `knobs`, `typed` and `after` check the plugin, `live 10` plays in
 real time and counts what came late, and `shot <folder>` takes pictures. [Host.cpp](tools/Host.cpp) lists the rest.
 
 GitHub builds every change too, and keeps the files under [Actions](https://github.com/Nyegaard/throng/actions). Its machines have no graphics card,
