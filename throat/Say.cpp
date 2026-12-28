@@ -1,4 +1,4 @@
-// Consonants for the simulated throat: h, l, m, s, p, f, sh and both kinds of ch, sung into WAV files. Slow and exact, on the processor, like Sing.cpp.
+// Consonants for the simulated throat: h, l, m, s, p, f, sh and both kinds of ch, sung into WAV files. Slow and exact, on the processor.
 //   Say <folder with the .throat files> <out folder> <scene> [scene ...]
 // A consonant is never a sound of its own here, only something the mouth does: the lips close, the folds open, the tongue goes where it was in the scan.
 // Pressure, hiss and bang come out of the air.

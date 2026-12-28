@@ -13,7 +13,7 @@ inline void held (Shapes& s, bool lady)
     s.held = lady ? woman : man;
 }
 
-// What the plugin's coarser grid needs instead (say_check.py: heard as often, and in every band as loud, as real singers' between two vowels; s and sh a few dB softer, as a listener's ears asked)
+// What the plugin's coarser grid needs instead (heard as often, and in every band as loud, as real singers' between two vowels; s and sh a few dB softer, as a listener's ears asked)
 struct Hiss { double low, high, louder; };           // Hz: only what lies between; dB against the numbers above
 inline Hiss tuned (char letter, bool lady)
 {
