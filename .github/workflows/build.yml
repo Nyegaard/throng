@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds Throng at every change and keeps the finished files with the run (Actions, the run, Artifacts).
+# A tag like v0.1.0 also puts them in a draft release with the text from releases/, which a person tries on a real graphics card and publishes.
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+      - name: Build
+        run: cmake --build build --config Release --parallel --target Throng_VST3 Throng_Standalone ThrongHost TgTest TgSay TgSing
+      - name: No graphics card here. Does it say so, and carry on?
+        run: |
+          H=build/ThrongHost_artefacts/Release/ThrongHost.exe
+          "$H" shot pictures 0 | tee said.txt
+          ls pictures/*.png
+      - uses: actions/upload-artifact@v7
+        with: { name: pictures, path: pictures, retention-days: 5 }
+      - name: Pack
+        run: |
+          O="out/Throng for Windows"; A=build/Throng_artefacts/Release; mkdir -p "$O"
+          cp -r $A/VST3/Throng.vst3 $A/Standalone/Throng.exe LICENSE LICENSES NOTICE.md "$O/"
+          cp INSTALL.txt "$O/READ ME FIRST.txt"
+          # a shortcut to the folder it has to go to
+          LINK="$(cygpath -w "$PWD/$O")\\VST3 (drag Throng.vst3 here).lnk" powershell -NoProfile -Command '$s = (New-Object -ComObject WScript.Shell).CreateShortcut($env:LINK); $s.TargetPath = "%CommonProgramFiles%\VST3"; $s.Description = "Where music programs look for plugins"; $s.Save()'
+          test -s "$O/VST3 (drag Throng.vst3 here).lnk"
+          cd out && 7z a -tzip Throng-Windows.zip "Throng for Windows"
+      - uses: actions/upload-artifact@v7
+        with: { name: Throng-Windows, path: out/Throng-Windows.zip, if-no-files-found: error }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: Throng-Windows, path: files }
+      - run: unzip -tq files/Throng-Windows.zip && unzip -l files/Throng-Windows.zip
+      - name: Draft
+        env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
+        run: gh release create "$TAG" files/Throng-Windows.zip --draft --prerelease --verify-tag --title "Throng $TAG" --notes-file "releases/$TAG.md"

@@ -1,0 +1,7 @@
+# build output, including the compiled shaders
+build/
+
+# test renders and pictures
+out/
+
+__pycache__/

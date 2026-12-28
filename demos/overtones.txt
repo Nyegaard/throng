@@ -1,0 +1,4 @@
+# One low note, and a tongue that goes round
+secs 14
+preset 10
+note 0.300 12.000 38 .75

@@ -1,0 +1,9 @@
+# Heads two and a half times too big
+secs 14
+preset 6
+note 0.300 3.400 33 0.72
+note 0.300 3.400 45 0.72
+note 3.700 3.400 29 0.72
+note 3.700 3.400 41 0.72
+note 7.100 3.400 31 0.72
+note 7.100 3.400 43 0.72

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Throng, a choir of simulated throats</title>
+<meta name="description" content="Ten samples of Throng, a free choir plugin that simulates the air in real throats on the graphics card.">
+<style>
+:root { color-scheme: dark; --back: #0f0c0e; --card: #1a1517; --line: #35292a; --text: #efe5dc; --soft: #b3a299; --ember: #ff9350; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--back); color: var(--text); font: 17px/1.55 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 820px; margin: 0 auto; padding: 48px 20px 72px; }
+h1 { font: 400 clamp(44px, 9vw, 76px)/1 Georgia, "Times New Roman", serif; margin: 0 0 14px; letter-spacing: -.01em; }
+.lead { font-size: 20px; max-width: 34em; margin: 0 0 22px; }
+a { color: var(--ember); }
+a:focus-visible, audio:focus-visible { outline: 2px solid var(--ember); outline-offset: 3px; }
+.get { display: inline-block; background: var(--ember); color: #1c0e06; text-decoration: none; font-weight: 600; padding: 10px 20px; border-radius: 6px; margin-right: 18px; }
+img { display: block; width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); margin: 34px 0 10px; }
+h2 { font: 400 30px/1.2 Georgia, serif; margin: 44px 0 6px; }
+p.note { color: var(--soft); margin: 0 0 18px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 18px 16px; margin: 0 0 12px; display: grid; grid-template-columns: 1fr minmax(240px, 330px); gap: 4px 20px; align-items: center; }
+h3 { font-size: 18px; margin: 0; }
+li p { margin: 0; color: var(--soft); font-size: 15px; }
+audio { width: 100%; height: 40px; }
+footer { color: var(--soft); margin-top: 40px; font-size: 15px; }
+@media (max-width: 620px) { li { grid-template-columns: 1fr; gap: 10px; } }
+</style>
+</head>
+<body>
+<main>
+<h1>Throng</h1>
+<p class="lead">A choir of simulated throats. A man and a woman held their vowels in an MRI scanner. Throng fills their throats with air and works out how it moves, on your graphics card, while you play.</p>
+<p><a class="get" href="https://github.com/Nyegaard/throng/releases">Download for Windows</a> <a href="https://github.com/Nyegaard/throng">How it works, and the source</a></p>
+<img src="throng.png" width="1080" height="700" alt="Throng's window, with a row of glowing throats, a vowel chart and the knobs">
+<h2>Hear it</h2>
+<p class="note">Straight out of the plugin, with its own room. Only the loudness was evened out. There are no recordings of singers in it.</p>
+<ul>
+<li><div><h3>Sanctus</h3><p>Sixteen singers, a new syllable for every chord.</p></div><audio controls preload="none" src="samples/sanctus.mp3" aria-label="Sanctus"></audio></li>
+<li><div><h3>Dona nobis pacem</h3><p>With the ch of Rome. An s or a ts would do as well.</p></div><audio controls preload="none" src="samples/dona-nobis-pacem.mp3" aria-label="Dona nobis pacem"></audio></li>
+<li><div><h3>Miserere nobis</h3><p>Two singers for every key, and they roll their r.</p></div><audio controls preload="none" src="samples/miserere.mp3" aria-label="Miserere nobis"></audio></li>
+<li><div><h3>The choir</h3><p>Vowels only: ah, oh, oo, eh.</p></div><audio controls preload="none" src="samples/choir.mp3" aria-label="The choir"></audio></li>
+<li><div><h3>One man</h3><p>Him alone, in a small room.</p></div><audio controls preload="none" src="samples/one-man.mp3" aria-label="One man"></audio></li>
+<li><div><h3>One woman</h3><p>Her alone, sliding from note to note.</p></div><audio controls preload="none" src="samples/one-woman.mp3" aria-label="One woman"></audio></li>
+<li><div><h3>Monks</h3><p>Men only, low and unhurried, in a stone church.</p></div><audio controls preload="none" src="samples/monks.mp3" aria-label="Monks"></audio></li>
+<li><div><h3>Forty-four</h3><p>Everybody at once: eleven singers on each of four keys.</p></div><audio controls preload="none" src="samples/forty-four.mp3" aria-label="Forty-four"></audio></li>
+<li><div><h3>Overtones</h3><p>One low note, and a tongue that goes round and picks out its harmonics.</p></div><audio controls preload="none" src="samples/overtones.mp3" aria-label="Overtones"></audio></li>
+<li><div><h3>Giants</h3><p>Heads two and a half times too big.</p></div><audio controls preload="none" src="samples/giants.mp3" aria-label="Giants"></audio></li>
+</ul>
+<footer>
+<p>Free software under the GNU AGPL. The throats are from the Dresden Vocal Tract Dataset. <a href="https://github.com/Nyegaard/throng/blob/main/NOTICE.md">Whose work is in it</a>.</p>
+</footer>
+</main>
+<script>
+const all = [...document.querySelectorAll('audio')];
+all.forEach(a => a.addEventListener('play', () => all.forEach(b => { if (b !== a) b.pause(); })));
+</script>
+</body>
+</html>
