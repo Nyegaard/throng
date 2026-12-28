@@ -13,11 +13,12 @@
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
 #include <mach/mach_time.h>
-#include <map>
+#include <memory>
 #include <mutex>
 #include <pthread.h>
 #include <string>
 #include <time.h>
+#include <unistd.h>
 #include <vector>
 #include "../../throng/Throats.h"
 
@@ -93,7 +94,7 @@ struct Card
     // live: a chunk every 5.33 ms, whether the last one is done or not, as when it is played. Otherwise one after the other, as fast as it goes
     Got sing (const Scene& s, const Kernels& k, int most, int count, bool live)
     {
-        __block Got g; __block std::mutex lock; auto busy = std::make_shared<std::array<std::atomic<bool>, kSlots>>(); for (auto& b : *busy) b = false; count = std::min (count, (int) s.chunks.size());
+        Got g; std::mutex lock; Got* const gp = &g; std::mutex* const lp = &lock; auto busy = std::make_shared<std::array<std::atomic<bool>, kSlots>>(); for (auto& b : *busy) b = false; count = std::min (count, (int) s.chunks.size());
         @autoreleasepool { id<MTLCommandBuffer> c = [queue commandBuffer]; id<MTLBlitCommandEncoder> e = [c blitCommandEncoder]; for (id<MTLBuffer> b : { state, mouths, heard, folds }) [e fillBuffer:b range:NSMakeRange (0, b.length) value:0]; [e endEncoding]; [c commit]; [c waitUntilCompleted]; }
         mach_timebase_info_data_t tb; mach_timebase_info (&tb); const double t0 = nowMs() + 20; id<MTLCommandBuffer> last = nil;
         for (int i = 0; i < count && ! g.broke; ++i) @autoreleasepool
@@ -101,7 +102,7 @@ struct Card
             const int slot = i % kSlots; const auto& x = s.chunks[(size_t) i];
             if (live) { mach_wait_until ((uint64_t) ((t0 + i * kBudget) * 1e6 * tb.denom / tb.numer)); if ((*busy)[(size_t) slot]) { std::lock_guard<std::mutex> l (lock); ++g.late; continue; } }
             const double sent = nowMs(); id<MTLCommandBuffer> c = write (x, k, slot, most); (*busy)[(size_t) slot] = true;
-            [c addCompletedHandler:^(id<MTLCommandBuffer> d) { const double round = nowMs() - sent; std::lock_guard<std::mutex> l (lock); if (d.status == MTLCommandBufferStatusError) { if (! g.broke) say ("  the graphics chip gave up: %s\n", d.error.localizedDescription.UTF8String); g.broke = true; } g.run.push_back ((d.GPUEndTime - d.GPUStartTime) * 1000); g.round.push_back (round); if (round > 2 * kBudget) ++g.late; (*busy)[(size_t) slot] = false; }];
+            [c addCompletedHandler:^(id<MTLCommandBuffer> d) { const double round = nowMs() - sent; std::lock_guard<std::mutex> l (*lp); if (d.status == MTLCommandBufferStatusError) { if (! gp->broke) say ("  the graphics chip gave up: %s\n", d.error.localizedDescription.UTF8String); gp->broke = true; } gp->run.push_back ((d.GPUEndTime - d.GPUStartTime) * 1000); gp->round.push_back (round); if (round > 2 * kBudget) ++gp->late; (*busy)[(size_t) slot] = false; }];
             [c commit]; last = c;
             if (! live)
             {

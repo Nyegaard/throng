@@ -1,0 +1,29 @@
+THRONG, HOW FAST WOULD IT SING ON THIS MAC?
+
+Throng is a choir that works out the air in real throats on the graphics chip. So far it is for Windows only.
+This isn't the plugin. It is a small test that replays the plugin's singing on your graphics chip and measures the time.
+It takes a minute or two. It makes no sound, installs nothing and sends nothing anywhere.
+
+You need a Mac with an Apple chip (M1 or later) and macOS 13 or later.
+
+HOW
+
+1. Close music programs, games and videos, so that the chip is free.
+2. Double-click the zip in your Downloads folder, if your Mac hasn't unpacked it already.
+3. Open Terminal (press Command and Space, type Terminal, press Enter).
+4. Copy these two lines into it, one at a time, and press Enter after each:
+
+   xattr -cr ~/Downloads/throng-mac-timing
+
+   ~/Downloads/throng-mac-timing/throng-timing
+
+The first line is there because the program isn't signed with an Apple developer account, and macOS blocks such programs
+when they were downloaded. It takes the "downloaded" mark off this one folder, and nothing else.
+You can read what the program does here: https://github.com/Nyegaard/throng/tree/mac-timing/tools/mac
+
+WHAT TO SEND BACK
+
+throng-timing.txt, which will lie in the same folder. It holds the times, the name of your chip and the version of macOS.
+sanctus-on-this-mac.wav is what your Mac sang while it was measured: sixteen voices without the hall.
+
+Free software under the GNU AGPL, version 3 or later: https://github.com/Nyegaard/throng
