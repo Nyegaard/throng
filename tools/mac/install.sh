@@ -10,6 +10,8 @@ echo "Installed:"
 put Throng.vst3 "$P/VST3"
 put Throng.component "$P/Components"
 xattr -dr com.apple.quarantine Throng.app 2>/dev/null || true
-killall -q AudioComponentRegistrar 2>/dev/null || true          # so that Logic and GarageBand notice it
+# macOS keeps a list of Audio Units and doesn't notice a new one until this small helper has started again, which it does by itself
+killall AudioComponentRegistrar 2>/dev/null || true
+sleep 3
 echo; echo "Throng.app in this folder plays by itself: it can be opened now."
 echo "In your music program, look for new plugins, or start it again."

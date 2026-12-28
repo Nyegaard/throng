@@ -74,8 +74,11 @@ jobs:
       - name: Does Apple's own check like the Audio Unit?
         if: always()
         run: |
-          cd zip && ditto -x -k Throng-Mac.zip . && sh "Throng for Mac/install.sh" && (auval -v aumu Thrg Thsf 2>&1 || true) | tee ../said/auval.txt | tail -15
+          cd zip && ditto -x -k Throng-Mac.zip . && sh "Throng for Mac/install.sh" | tee ../said/install.txt; (auval -v aumu Thrg Thsf 2>&1 || true) | tee ../said/auval.txt | grep -E "PASS|FAIL|ERROR"
           (./"Throng for Mac"/Throng.app/Contents/MacOS/Throng & P=$!; sleep 8; screencapture -x ../said/app.png; if kill $P; then echo "the program was still open after 8 s"; else echo "FAIL the program closed by itself"; fi) 2>&1 | tee ../said/app.txt
+      - name: And when things go wrong?
+        if: always()
+        run: mkdir -p wavs; for p in mishaps 'wavs wavs' after; do perl -e 'alarm 240; exec @ARGV' host/ThrongHost $p 2>&1 || echo "stopped"; done | tee said/mishaps.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: 'said-${{ matrix.os }}', path: said, retention-days: 14 }
