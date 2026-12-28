@@ -11,34 +11,39 @@ concurrency:
   group: mac-timing
   cancel-in-progress: true
 jobs:
-  programs:
+  metal:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
-      - name: Microsoft's shader compiler
+      - name: Turn the card programs into Metal
         run: |
           mkdir dxc && curl -sSfL https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz | tar xz -C dxc
-          chmod +x dxc/bin/dxc; export LD_LIBRARY_PATH=$PWD/dxc/lib; sh tools/mac/spirv.sh dxc/bin/dxc spv
+          chmod +x dxc/bin/dxc; export LD_LIBRARY_PATH=$PWD/dxc/lib; B=/home/linuxbrew/.linuxbrew/bin; $B/brew install -q spirv-cross; sh tools/mac/metal.sh dxc/bin/dxc $B/spirv-cross metal
       - uses: actions/upload-artifact@v7
-        with: { name: spv, path: spv, retention-days: 5 }
+        with: { name: metal, path: metal, retention-days: 14 }
   mac:
-    needs: programs
+    needs: metal
     strategy:
       fail-fast: false
-      matrix: { os: [macos-15, macos-26] }
+      # the Intel one only checks that it builds: the program is for Apple's own chips
+      matrix: { os: [macos-15, macos-26, macos-15-intel] }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
-        with: { name: spv, path: spv }
+        with: { name: metal, path: metal }
       - name: Build
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install -q spirv-cross && sh tools/mac/build.sh spv out/mac && cp 'tools/mac/READ ME.txt' LICENSE NOTICE.md out/mac/
+        run: sh tools/mac/build.sh metal out/mac && cp 'tools/mac/READ ME.txt' LICENSE NOTICE.md out/mac/
       - uses: actions/upload-artifact@v7
         with: { name: 'timing-${{ matrix.os }}', path: out/mac, retention-days: 14 }
+      - name: Do Apple's own tools take the Metal programs?
+        run: for f in metal/*.metal; do xcrun metal -std=metal3.0 -c "$f" -o /dev/null && echo "ok $f"; done
+        continue-on-error: true
       - name: Run it, on whatever graphics this machine lets us have
+        if: matrix.os != 'macos-15-intel'
         run: cd out/mac && ./throng-timing quick
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: always() && matrix.os != 'macos-15-intel'
         with: { name: 'said-${{ matrix.os }}', path: "out/mac/*.txt\nout/mac/*.wav", retention-days: 14 }
