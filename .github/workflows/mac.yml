@@ -34,7 +34,9 @@ jobs:
       - name: Set up
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTHRONG_METAL=$PWD/metal
       - name: Build
-        run: cmake --build build --parallel 4 --target Throng_VST3 Throng_AU Throng_Standalone ThrongHost 2>&1 | tee build.log | grep -E "error|\*\*\*|Built target|warning: (unused|uninit)" ; exit ${PIPESTATUS[0]}
+        run: |
+          cmake --build build --parallel 4 --target Throng_VST3 Throng_AU Throng_Standalone ThrongHost > build.log 2>&1 && R=0 || R=$?
+          grep -E "error|\*\*\*|Built target|warning. (unused|uninit)" build.log | head -60; exit $R
       - name: Do Apple's own tools take the kernels?
         run: |
           for f in metal/*.metal; do awk -v b="part-$(basename $f .metal)-" '/^\/\/threads /{n++} {print > (b n ".metal")}' $f; done

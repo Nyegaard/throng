@@ -1,6 +1,6 @@
 # Throng
 
-**A choir of simulated throats, for Windows. There are no recordings in it, and no filters that pretend to be a mouth: air is pushed through a throat, and what leaves the lips is the sound.**
+**A choir of simulated throats, for Windows and Macs with an Apple chip. There are no recordings in it, and no filters that pretend to be a mouth: air is pushed through a throat, and what leaves the lips is the sound.**
 
 ![Throng's window: a row of glowing throats and a vowel chart](docs/throng.png)
 
@@ -10,14 +10,14 @@ it runs on the graphics card.
 
 **[Hear it](https://nyegaard.github.io/throng/)** · **[Download](https://github.com/Nyegaard/throng/releases)**
 
-This is an early version. It has only ever run on one computer with one graphics card, an RTX 4070. If you try it on another, please
-[say how it went](https://github.com/Nyegaard/throng/issues), and which card you have.
+This is an early version. On Windows it has only ever run on one graphics card, an RTX 4070. The Mac version is newer still, and only tested on one kind
+of chip, an M4 Pro. If you try it on anything else, please [say how it went](https://github.com/Nyegaard/throng/issues), and which card or chip you have.
 
 ## What you need
 
-- Windows 10 or 11, 64-bit
-- a graphics card with DirectX 12 and shader model 6 that works on at least 32 numbers at a time: NVIDIA's and AMD's should, Intel's most likely don't. Without one Throng stays silent and says why
-- a music program that takes VST3 instruments, or none: `Throng.exe` plays by itself
+- Windows 10 or 11, 64-bit, and a graphics card with DirectX 12 and shader model 6 that works on at least 32 numbers at a time: NVIDIA's and AMD's should, Intel's most likely don't. Without one Throng stays silent and says why
+- or a Mac with an Apple chip (M1 or later) and macOS 13 or later. The smaller chips may not keep up with the bigger choirs: nobody has tried yet
+- a music program that takes VST3 instruments (on a Mac also Audio Units), or none: `Throng.exe` and `Throng.app` play by themselves
 
 ## Try this first
 
@@ -41,10 +41,10 @@ straight into your song, and ends up in `Documents\Throng`.
 - **Consonants are new.** The letter begins when you press the key and the vowel follows about a sixth of a second later, as with real singers.
   Play or place the notes a little early. Weakest: letters right after a rest, his p before "oo", and her "eh", which can sound like "ah".
 - **How much of the card it takes** (RTX 4070): about 40 % for sixteen singers on vowels, about 60 % for *Sanctus* and *Miserere*. If two
-  of them stutter, save one as a WAV.
-- It answers 16 ms late, and tells your music program so that it can line things up.
+  of them stutter, save one as a WAV. An M4 Pro needed about 30 % and 45 % for the same in a timing test.
+- It answers 16 ms late (21 ms on a Mac), and tells your music program so that it can line things up.
 - The two people held nine vowels each. Everything between those is mixed from them.
-- The files aren't signed, so Windows may ask before `Throng.exe` starts.
+- The files aren't signed, so Windows may ask before `Throng.exe` starts. On a Mac a small script in the download puts them in place: *READ ME FIRST* says how.
 
 ## How it works
 
@@ -56,9 +56,9 @@ the tongue goes up, the folds open, and where the air has to squeeze through it 
 | Folder | What is in it |
 |---|---|
 | `throng` | the plugin, its engine, and the kernels that run on the card (`.hlsl`). [Letters.h](throng/Letters.h) says what the mouth does for each consonant, and when |
-| `shared` | DirectX 12, the audio stream, the window |
+| `shared` | DirectX 12 and Metal, the audio stream, the window |
 | `throat` | how the scans become `throng/throats.bin`, and the slow, exact original on the processor |
-| `tools` | a pretend host with the checks, and the engine by itself |
+| `tools` | a pretend host with the checks, the engine by itself, and what turns the kernels into Metal (`tools/mac`) |
 | `demos` | the scores of the samples on the page, and what plays them |
 
 ## Building it
@@ -72,11 +72,19 @@ cmake --build build --config Release --parallel --target Throng_VST3 Throng_Stan
 
 Then copy the folder `build\Throng_artefacts\Release\VST3\Throng.vst3` to `C:\Program Files\Common Files\VST3`.
 
+On a Mac you need Xcode's command line tools, CMake, `spirv-cross` (Homebrew has it) and a `dxc` that can make SPIR-V. The kernels are the same `.hlsl` files,
+translated by [metal.sh](tools/mac/metal.sh). Without a `dxc`, take the folder `metal` that every [run on GitHub](https://github.com/Nyegaard/throng/actions/workflows/mac.yml) keeps, and add `-DTHRONG_METAL=<that folder>` to the first line:
+
+```
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel --target Throng_VST3 Throng_AU Throng_Standalone ThrongHost
+```
+
 `ThrongHost` is a pretend host that needs a graphics card. `ThrongHost extras`, `mishaps`, `state`, `wavs`, `knobs`, `typed` and `after` check the plugin, `live 10` plays in
 real time and counts what came late, and `shot <folder>` takes pictures. [Host.cpp](tools/Host.cpp) lists the rest.
 
-GitHub builds every change too, and keeps the files under [Actions](https://github.com/Nyegaard/throng/actions). Its machines have no graphics card,
-so there only the case without one is checked.
+GitHub builds every change too, and keeps the files under [Actions](https://github.com/Nyegaard/throng/actions). Its Windows machines have no
+graphics card, so there only the case without one is checked. Its Macs do have a graphics chip, and sing.
 
 ## Licence and thanks
 
