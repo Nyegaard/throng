@@ -257,7 +257,7 @@ Editor::Editor (Processor& p)
         g.setFont (tfui::font (12.f)); g.setColour (pal.text.withAlpha (0.5f));
         g.drawText ("Real throats, scanned while they held a vowel: windpipe below, lips to the right. Embers are the low part of the sound, blue the high. Drag to walk around, scroll to come closer", 16, canvas.getHeight() - 26, 900, 18, juce::Justification::centredLeft);
     };
-    canvas.missing = proc.trouble;
+    canvas.missing = proc.trouble; canvas.covered = 232;
     if (auto g = tf::Gpu::get()) canvas.begin (g, *this);
 }
 Editor::~Editor() { canvas.end(); }

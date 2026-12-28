@@ -4,7 +4,9 @@ https://github.com/Nyegaard/throng
 
 
 YOU NEED
-Windows 10 or 11, 64-bit, and a graphics card with DirectX 12 and shader model 6. So far it has only run on one card, an RTX 4070.
+Windows 10 or 11, 64-bit, and a graphics card with DirectX 12 and shader model 6.
+NVIDIA's and AMD's should do, Intel's most likely don't: Throng says so if it can't use yours.
+So far it has only run on one card, an RTX 4070.
 
 1. Unpack the zip first (right-click it, Extract All). Then drag the whole folder Throng.vst3 onto the shortcut next to it,
    "VST3 (drag Throng.vst3 here)". Windows asks for permission, because the shortcut leads to

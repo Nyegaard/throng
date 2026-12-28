@@ -43,7 +43,7 @@ bool Engine::prepare (double rate, int longestBlock)
     if (! gpu) { auto g = tf::Gpu::get(); std::lock_guard<std::mutex> l (pictureLock); gpu = g; }
     if (! gpu) return false;
     // the folds are added up by the first 32 threads together, which takes a card that runs at least 32 side by side
-    D3D12_FEATURE_DATA_D3D12_OPTIONS1 can {}; if (FAILED (gpu->device->CheckFeatureSupport (D3D12_FEATURE_D3D12_OPTIONS1, &can, sizeof (can))) || ! can.WaveOps || can.WaveLaneCountMin < 32) { tf::Gpu::complain ("this graphics card works in groups of fewer than 32"); return false; }
+    D3D12_FEATURE_DATA_D3D12_OPTIONS1 can {}; if (FAILED (gpu->device->CheckFeatureSupport (D3D12_FEATURE_D3D12_OPTIONS1, &can, sizeof (can))) || ! can.WaveOps || can.WaveLaneCountMin < 32) { tf::Gpu::complain ("this one takes fewer than 32 numbers at a time, and the throats need 32"); return false; }
     const int refused = gpu->fails;
     halved = rate > 60000; sr = halved ? rate * 0.5 : rate; perSample = sr < 47000 ? 4 : 3; steps = kChunk * perSample; const int chunk = kChunk * (halved ? 2 : 1);
     kMouth = gpu->kernel (g_tg_mouth, sizeof (g_tg_mouth)); kSing = gpu->kernel (g_tg_sing, sizeof (g_tg_sing)); if (speaks()) kTalk = gpu->kernel (g_tg_talk, sizeof (g_tg_talk));

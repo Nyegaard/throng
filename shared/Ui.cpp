@@ -196,7 +196,7 @@ void Canvas::paint (juce::Graphics& g)
     fit();
     g.fillAll (ink);
     if (painter != nullptr) if (auto img = painter->latest(); img.isValid()) g.drawImage (img, getLocalBounds().toFloat());
-    if (missing.isNotEmpty()) { g.setColour (text); g.setFont (font (17.f)); g.drawFittedText (missing, getLocalBounds().reduced (120), juce::Justification::centred, 4); }
+    if (missing.isNotEmpty()) { g.setColour (text); g.setFont (font (17.f)); g.drawFittedText (missing, getLocalBounds().withTrimmedRight (covered).reduced (60), juce::Justification::centred, 4); }
     if (over) over (g);
 }
 

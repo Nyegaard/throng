@@ -16,7 +16,7 @@ This is an early version. It has only ever run on one computer with one graphics
 ## What you need
 
 - Windows 10 or 11, 64-bit
-- a graphics card with DirectX 12 and shader model 6. Without one Throng stays silent and says so
+- a graphics card with DirectX 12 and shader model 6 that works on at least 32 numbers at a time: NVIDIA's and AMD's should, Intel's most likely don't. Without one Throng stays silent and says why
 - a music program that takes VST3 instruments, or none: `Throng.exe` plays by itself
 
 ## Try this first

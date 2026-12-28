@@ -114,6 +114,7 @@ public:
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w) override { if (wheel) wheel (w.deltaY); }
     std::unique_ptr<tf::Painter> painter;
     juce::String missing;                                              // said instead of a picture when there is no card
+    int covered = 0;                                                   // how much of the right side lies under something else
     juce::Colour ink { juce::Colours::black }, text { juce::Colours::white };
 };
 
