@@ -6,6 +6,7 @@
 #include "../shared/Half.h"
 #include "Letters.h"
 #include "Tune.h"
+#include <cstdio>
 #include <random>
 
 namespace tg
@@ -43,6 +44,7 @@ class Engine : private tf::Worker
 public:
     Engine (tf::Stats& s, const void* throats, size_t size) : stats (s), tune (first) { if (other.empty()) read (throats, size, people); else read (other.data(), other.size(), people); }
     static inline Tune first; static inline std::vector<char> other;      // for the pretend host only: what an engine made from now on starts with (ThrongHost with TG_NUMBERS and TG_THROATS)
+    static inline std::FILE* tape = nullptr;      // also for the pretend host only (TG_TAPE): writes down what goes to the card, and the sum of what comes back, to be played on another card (tools/mac)
     ~Engine() override { if (line) line->drain(); }
     bool prepare (double sampleRate, int longestBlock);
     void note (int offset, int key, float velocity);       // velocity 0: let go

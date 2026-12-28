@@ -212,6 +212,7 @@ void Engine::fill (int slot, const float* const*)
         if (v.over) { v.on = v.over = false; v.key = -1; } else if (! on && v.loud < 0.002f && v.since > 0) v.over = true;
     }
     note1.talkers = talkers; sounding = note1.n; const uint32_t n = (uint32_t) note1.n, m = (uint32_t) talkers, plain = n - m, sizes[9] { kRoom / 64, n, n ? 1u : 0u, plain, plain ? 1u : 0u, 1, m, m ? 1u : 0u, 1 }; std::memcpy (to + kSizes, sizes, 36); steady.talkers = plain; std::copy_n (talk.begin(), talkers, who + plain);
+    if (tape) { std::fputc ('I', tape); std::fwrite (to, 1, kLoad, tape); }
 }
 
 // a singer's own sound, a little stronger around 1.2 kHz if the numbers say so. Straight from the card if not
@@ -231,6 +232,7 @@ float Engine::unthump (float x, std::array<float, 4>& z) const
 void Engine::finish (int slot, float* const* out)
 {
     const float* x = line->out<float> (slot); const auto& s = sent[(size_t) slot]; if (s.talkers > 0) spoke = true; else if (s.n == 0 && spoke) { spoke = false; thump = {}; } const int h = kReach * perSample;
+    if (tape) { std::array<float, kLongest> all {}; for (int k = 0; k < s.n; ++k) for (int i = 0; i < steps; ++i) all[(size_t) i] += x[s.slot[(size_t) k] * kLongest + i]; std::fputc ('O', tape); std::fwrite (all.data(), 4, kLongest, tape); }
     for (auto& m : mix) { std::copy (m.begin() + steps, m.end(), m.begin()); std::fill (m.end() - steps, m.end(), 0.f); }
     for (int k = 0; k < s.n; ++k)
     {

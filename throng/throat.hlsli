@@ -1,7 +1,10 @@
 // What the kernels of Throng have in common
 #include "../shared/layout.hlsli"
-#define ROOM 2048           // cells a singer can have: whole pages of 1024
-#define PAGES (ROOM / 1024)
+#define ROOM 2048           // cells a singer can have: whole pages of THREADS
+#ifndef THREADS
+#define THREADS 1024        // that look after one singer together (tools/mac tries fewer)
+#endif
+#define PAGES (ROOM / THREADS)
 #define kNone 0xffffffffu
 #define HELD 128            // numbers kept for a singer from chunk to chunk
 #define SIDES 5             // a cell of a mouth is five words: two half floats each (the six doors, how full, lips, skin, folds)

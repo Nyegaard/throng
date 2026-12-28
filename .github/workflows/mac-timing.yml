@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds tools/mac: a program that measures how fast Throng would sing on a Mac. Not the plugin
+name: mac-timing
+on:
+  push:
+    branches: [mac-timing]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-timing
+  cancel-in-progress: true
+jobs:
+  programs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Microsoft's shader compiler
+        run: |
+          mkdir dxc && curl -sSfL https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz | tar xz -C dxc
+          chmod +x dxc/bin/dxc; export LD_LIBRARY_PATH=$PWD/dxc/lib; sh tools/mac/spirv.sh dxc/bin/dxc spv
+      - uses: actions/upload-artifact@v7
+        with: { name: spv, path: spv, retention-days: 5 }
+  mac:
+    needs: programs
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: spv, path: spv }
+      - name: Build
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install -q spirv-cross && sh tools/mac/build.sh spv out/mac
+      - uses: actions/upload-artifact@v7
+        with: { name: 'timing-${{ matrix.os }}', path: out/mac, retention-days: 14 }
+      - name: Run it, on whatever graphics this machine lets us have
+        run: cd out/mac && ./throng-timing quick
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'said-${{ matrix.os }}', path: "out/mac/*.txt\nout/mac/*.wav", retention-days: 14 }

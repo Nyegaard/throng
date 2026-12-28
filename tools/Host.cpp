@@ -71,6 +71,7 @@ int main (int argc, char** argv)
         {
             using E = decltype (P::engine); const auto told = [] (const char* n) { return juce::SystemStats::getEnvironmentVariable (n, {}); };
             if (const auto f = told ("TG_NUMBERS"); f.isNotEmpty()) for (const auto& l : juce::StringArray::fromLines (juce::File (f).loadFileAsString())) { const auto w = juce::StringArray::fromTokens (l.trim(), " \t", {}); if (w.size() < 2) continue; if (auto* v = E::first.find (w[0].toRawUTF8())) *v = w[w.size() - 1].getFloatValue(); else std::printf ("not in the engine: %s\n", l.toRawUTF8()); }
+            if constexpr (requires { E::tape; }) if (const auto f = told ("TG_TAPE"); f.isNotEmpty()) E::tape = std::fopen (f.toRawUTF8(), "wb");
             if (const auto f = told ("TG_THROATS"); f.isNotEmpty()) { juce::MemoryBlock b; if (! juce::File (f).loadFileAsData (b)) { std::printf ("cannot read %s\n", f.toRawUTF8()); std::exit (1); } E::other.assign ((const char*) b.getData(), (const char*) b.getData() + b.getSize()); }
         }
     } (std::type_identity<Proc> {});
