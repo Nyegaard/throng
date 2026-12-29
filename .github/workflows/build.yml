@@ -44,9 +44,13 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: Throng-Windows, path: out/Throng-Windows.zip, if-no-files-found: error }
 
+  mac:
+    if: startsWith(github.ref, 'refs/tags/v')
+    uses: ./.github/workflows/mac.yml
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: windows
+    needs: [windows, mac]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -54,7 +58,9 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with: { name: Throng-Windows, path: files }
-      - run: unzip -tq files/Throng-Windows.zip && unzip -l files/Throng-Windows.zip
+      - uses: actions/download-artifact@v8
+        with: { name: Throng-Mac, path: files }
+      - run: for z in files/*.zip; do unzip -tq $z && unzip -l $z; done
       - name: Draft
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ github.ref_name }}' }
-        run: gh release create "$TAG" files/Throng-Windows.zip --draft --prerelease --verify-tag --title "Throng $TAG" --notes-file "releases/$TAG.md"
+        run: gh release create "$TAG" files/Throng-Windows.zip files/Throng-Mac.zip --draft --prerelease --verify-tag --title "Throng $TAG" --notes-file "releases/$TAG.md"

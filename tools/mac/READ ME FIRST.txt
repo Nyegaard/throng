@@ -1,11 +1,12 @@
-THRONG FOR MAC, a test version
+THRONG FOR MAC, experimental
 A choir of simulated throats that sings on your graphics chip.
 https://github.com/Nyegaard/throng
 
 
 YOU NEED
 A Mac with an Apple chip (M1 or later) and macOS 13 or later.
-So far it has only been tested on one kind of chip, an M4 Pro. A smaller one may not keep up with the bigger choirs.
+So far it has only been played on one Mac, a Mac mini with an M4 Pro. It sounded fine there, but some dropouts can
+occur. A smaller chip may not keep up with the bigger choirs.
 
 1. Unpack the zip, if your browser hasn't done so already.
 2. Open Terminal. Type  sh  and a space, drag the file install.sh from this folder into the Terminal window, and press Return.

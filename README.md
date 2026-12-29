@@ -1,6 +1,6 @@
 # Throng
 
-**A choir of simulated throats, for Windows and Macs with an Apple chip. There are no recordings in it, and no filters that pretend to be a mouth: air is pushed through a throat, and what leaves the lips is the sound.**
+**A choir of simulated throats, for Windows, and as an experiment for Macs with an Apple chip. There are no recordings in it, and no filters that pretend to be a mouth: air is pushed through a throat, and what leaves the lips is the sound.**
 
 ![Throng's window: a row of glowing throats and a vowel chart](docs/throng.png)
 
@@ -10,8 +10,11 @@ it runs on the graphics card.
 
 **[Hear it](https://nyegaard.github.io/throng/)** · **[Download](https://github.com/Nyegaard/throng/releases)**
 
-This is an early version. On Windows it has only ever run on one graphics card, an RTX 4070. The Mac version is newer still, and only tested on one kind
-of chip, an M4 Pro. If you try it on anything else, please [say how it went](https://github.com/Nyegaard/throng/issues), and which card or chip you have.
+This is an early version. On Windows it has only ever run on one graphics card, an RTX 4070. If you try it on anything else, please
+[say how it went](https://github.com/Nyegaard/throng/issues), and which card or chip you have.
+
+> **The Mac version is experimental.** One person has played it, on a Mac mini with an M4 Pro: it sounded fine, with a dropout here and there.
+> No other Mac has been tried.
 
 ## What you need
 
