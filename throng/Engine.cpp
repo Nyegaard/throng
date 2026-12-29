@@ -4,6 +4,13 @@
 #include "tg_talk.h"
 #include <cstring>
 
+#ifdef TG_TRIALS
+  #define TG_TRIAL(word) , word.trial
+  #define TG_FINISH(word) , word.finish
+#else
+  #define TG_TRIAL(word)
+  #define TG_FINISH(word)
+#endif
 namespace tg
 {
 static constexpr float kPi = 3.14159265f, kSpeed = 350, kDense = 1.14f;                 // warm, damp air
@@ -205,9 +212,9 @@ void Engine::fill (int slot, const float* const*)
         {
             if (v.word.x < 0) v.atX = c.across;
             if (v.word.y < 0) v.atY = c.open;
-            const float quick = std::max (0.2f, v.word.quick); const int n = (int) std::strlen (v.word.on); float at1 = 0; for (int j = n - 1; j >= 0; --j) { if (j < n - 1) at1 -= before (v.word.on[j], v.word.on[j + 1]); act (v.word.on[j], j > 0 ? v.word.on[j - 1] : 0, v.word.on[j + 1], v.tick / quick - at1, v.cold && j == 0, woman, v.x, v.y, v.word.roll, v.word.every, does); if (j < n - 1 && silent (v.word.on[j]) && silent (v.word.on[j + 1])) { const float gap = before (v.word.on[j], v.word.on[j + 1]), t1 = v.tick / quick - at1; if (t1 > -0.03f && t1 < gap - 0.1f) { does.voice = 0; if (v.word.on[j] != 'k') does.apart = std::max (does.apart, 0.5f); } } }          // no voice between s and p
+            const float quick = std::max (0.2f, v.word.quick); const int n = (int) std::strlen (v.word.on); float at1 = 0; for (int j = n - 1; j >= 0; --j) { if (j < n - 1) at1 -= before (v.word.on[j], v.word.on[j + 1]); act (v.word.on[j], j > 0 ? v.word.on[j - 1] : 0, v.word.on[j + 1], v.tick / quick - at1, v.cold && j == 0, woman, v.x, v.y, v.word.roll, v.word.every, does TG_TRIAL (v.word)); if (j < n - 1 && silent (v.word.on[j]) && silent (v.word.on[j + 1])) { const float gap = before (v.word.on[j], v.word.on[j + 1]), t1 = v.tick / quick - at1; if (t1 > -0.03f && t1 < gap - 0.1f) { does.voice = 0; if (v.word.on[j] != 'k') does.apart = std::max (does.apart, 0.5f); } } }          // no voice between s and p
             breath1 = ! v.cold || n == 0 || v.tick / quick > at1 - breathes (v.word.on[0], v.word.on[1], (v.word.roll - 1) * v.word.every) - 0.03f; const auto from = moves (n ? v.word.on[0] : 0).first + at1, to1 = moves (n ? v.word.on[n - 1] : 0).second; const float there = ease ((v.tick / quick - from) / std::max (0.03f, to1 - from)); mx = v.fromX + (v.atX - v.fromX) * there; my = v.fromY + (v.atY - v.fromY) * there;
-            if (! v.held && v.word.off[0] && v.began) { float from1 = 0; for (int j = 0; j < 3 && v.word.off[j]; ++j) { const char one = v.word.off[j]; const bool more = v.word.off[j + 1] != 0; const float then = more ? until (one) : 9.f; close (one, v.tock - from1, then, does); if (more) from1 += then; else { ends = v.tock < lasts (one) + from1; hissing = hisses (one); } } }
+            if (! v.held && v.word.off[0] && v.began) { float from1 = 0; for (int j = 0; j < 3 && v.word.off[j]; ++j) { const char one = v.word.off[j]; const bool more = v.word.off[j + 1] != 0; const float then = more ? until (one) : 9.f; close (one, v.tock - from1, then, j > 0, woman, does TG_FINISH (v.word)); if (more) from1 += then; else { ends = v.tock < lasts (one) + from1; hissing = hisses (one); } } }
             if (does.pull > 0) { mx += (does.pullX - mx) * does.pull; my += (does.pullY - my) * does.pull; }
             const auto dark = [] (float x, float y) { return (x > 0.6f || y < 0.4f) && y < 0.6f ? 1.f : 0.f; }; const float to2 = dark (v.atX, v.atY); does.calm = std::pow (woman ? 0.30f : 0.44f, v.held ? 0.5f * (dark (v.fromX, v.fromY) + to2) : to2);           // u, i and y are softer than the others, and next to them the same s sticks out. Between one of each it is half way, and stays there
         }

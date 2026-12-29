@@ -15,7 +15,7 @@ uint2 both (uint2 v, uint2 k, uint2 k1, uint2 t, float a, float b)
 {
     uint2 r = 0; for (uint i = 0; i < 2; ++i)
     {
-        const float2 V = float2 (f16tof32 (v[i]), f16tof32 (v[i] >> 16)), K = float2 (f16tof32 (k[i]), f16tof32 (k[i] >> 16)), K1 = float2 (f16tof32 (k1[i]), f16tof32 (k1[i] >> 16)), T = float2 (f16tof32 (t[i]), f16tof32 (t[i] >> 16)), x = max (0, min (K + b * (T - V), min (K1 + 1 - a, T + 1 - b)));
+        const float2 V = float2 (f16tof32 (v[i]), f16tof32 (v[i] >> 16)), K = float2 (f16tof32 (k[i]), f16tof32 (k[i] >> 16)), K1 = float2 (f16tof32 (k1[i]), f16tof32 (k1[i] >> 16)), T = float2 (f16tof32 (t[i]), f16tof32 (t[i] >> 16)), x = clamp (min (K + b * (T - V), min (K1 + 1 - a, T + 1 - b)), 0, 1);
         r[i] = f32tof16 (x.x) | f32tof16 (x.y) << 16;
     }
     return r;

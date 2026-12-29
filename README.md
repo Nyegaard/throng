@@ -36,6 +36,9 @@ This is an early version. On Windows it has only ever run on one graphics card, 
 use lips, tongue and nose as well. *Roll r* says how often the tongue strikes, and the choice beside Consonants whether pacem is "pasem",
 "patsem" or "pachem".
 
+For words of your own there is [Antiphon](https://github.com/Nyegaard/antiphon): Throng and its sister choir [Evensong](https://github.com/Nyegaard/evensong)
+in one plugin, with one text for both.
+
 **Save as WAV** keeps what you just played (the last minute is always there), a phrase, a loop or a single note. The file can be dragged
 straight into your song, and ends up in `Documents\Throng`.
 

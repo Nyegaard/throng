@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_OSX_ARCHITECTURES)
     set(CMAKE_OSX_ARCHITECTURES arm64 CACHE STRING "Apple's own chips. The graphics in Intel Macs are not what this was made for")
 endif()
-project(Throng VERSION 0.2.0)
+project(Throng VERSION 0.3.0)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -130,7 +130,7 @@ foreach(tool TgTest TgSing TgSay)
     add_dependencies(${tool} Throng_kernels)
 endforeach()
 target_compile_definitions(TgSing PRIVATE TG_MOST=88 TG_THROATS="${CMAKE_SOURCE_DIR}/throng/throats.bin")
-target_compile_definitions(TgSay PRIVATE TG_MOST=88)
+target_compile_definitions(TgSay PRIVATE TG_MOST=88 TG_TRIALS=1)
 
 # --- what the throats are made with, and the slow and exact original they were checked against. Only the processor
 foreach(tool Bake Say Rings)
