@@ -131,7 +131,8 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
     b.clear();
     if (! ready || n == 0) return;
     const bool ahead = value (pAhead) > 0.5f; engine.ahead (ahead);
-    const int says = (int) value (pWords), how = (int) value (pConsonants); const auto& word = words (says); int last = 0;
+    const int says = prompted ? 0 : (int) value (pWords), how = (int) value (pConsonants); const auto& word = words (says); int last = 0; size_t next = 0;
+    const auto hear = [&] (int at) { while (prompted && next < told.size() && told[next].at <= at) prompt = told[next++].word; };
     for (const auto m : midi)
     {
         const auto e = m.getMessage();
@@ -140,7 +141,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
         {
             // keys that go down together are one syllable
             quiet += (m.samplePosition - last) / rate; last = m.samplePosition; if (quiet > 0.07) ++syllable; quiet = 0;
-            kept[(size_t) key] = false; if (how > 0) engine.say (m.samplePosition, key, e.getFloatVelocity(), tg::syllable (how, says, syllable, juce::roundToInt (value (pRoll)), (int) value (pLatin))); else engine.note (m.samplePosition, key, e.getFloatVelocity());
+            hear (m.samplePosition); kept[(size_t) key] = false; if (prompted) engine.say (m.samplePosition, key, e.getFloatVelocity(), prompt); else if (how > 0) engine.say (m.samplePosition, key, e.getFloatVelocity(), tg::syllable (how, says, syllable, juce::roundToInt (value (pRoll)), (int) value (pLatin))); else engine.note (m.samplePosition, key, e.getFloatVelocity());
         }
         else if (e.isNoteOff()) { if (pedal) kept[(size_t) key] = true; else engine.note (m.samplePosition, key, 0.f); }
         else if (e.isSustainPedalOn()) pedal = true;
@@ -157,6 +158,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
         const float a = (float) (turn + 0.25) * juce::MathConstants<float>::twoPi; mouthX = 0.5f + 0.5f * std::cos (a); mouthY = 0.5f + 0.5f * std::sin (a);
     }
     else if (! word.empty()) { const auto s = word[(size_t) (juce::jmax (0, syllable) % (int) word.size())]; mouthX = s.x; mouthY = s.y; }
+    else if (hear (n); prompted && prompt.x >= 0) { mouthX = prompt.x; mouthY = prompt.y; }
     else { mouthX = value (pFront); mouthY = value (pOpen); }
     engine.process (b.getArrayOfWritePointers(), n, isNonRealtime(), controls());
     const auto c = ahead ? engine.sung() : controls(); shownX = c.across; shownY = c.open;          // sung ahead, the hall and the level wait as long as the notes do

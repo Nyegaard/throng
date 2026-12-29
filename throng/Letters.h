@@ -10,13 +10,15 @@
 
 namespace tg
 {
-// What is sung on one note: up to four consonants, then the vowel (a spot on the chart; below 0: wherever the pad is), then up to two more when the note is let go
-struct Syllable { char on[5] {}, off[3] {}; float x = -1, y = -1, lead = -1, quick = 1, roll = 3, every = 0.042f; };       // roll: how often the tongue strikes in an R, and s from one to the next. lead: s from the event to the vowel (below 0: as long as the consonants take). quick: below 1 they are over sooner
+// What is sung on one note: up to six consonants, then the vowel (a spot on the chart; below 0: wherever the pad is), then up to three more when the note is let go
+struct Syllable { char on[7] {}, off[4] {}; float x = -1, y = -1, lead = -1, quick = 1, roll = 3, every = 0.042f; bool same = false, once = false; };       // roll: how often the tongue strikes in an R, and s from one to the next. lead: s from the event to the vowel (below 0: as long as the consonants take). quick: below 1 they are over sooner. same: another note on the syllable before, whose last consonants have to wait. once: a letter that ends the last syllable and begins this one is said once
 
 struct Doing
 {
     int which[2] { -1, -1 }; float much[2] { 0, 0 };        // mouths out of Throats.h
     float velum = 0, apart = 0, voice = 1, calm = 1, puff = 1, top = 1e9f, base = 1e9f, floor = 0;        // the way to the nose; the folds: held open, swinging; how loud a hiss may be; the noise at the lips; the hiss begins no higher than base and no lower than floor, and ends no higher than top, Hz
+    float pull = 0, pullX = 0.5f, pullY = 0.5f;               // on the way through another vowel: how far, and which
+    void through (float x, float y, float a) { if (a > pull) { pull = a; pullX = x; pullY = y; } }
     bool both = false;        // two mouths at once, and each stays as shut as it is
     std::array<float, kLetters> pop {};           // and the hiss of each mouth by itself: louder in the moment a t or a k lets go, nothing while it closes
     Doing() { pop.fill (1); }
@@ -29,15 +31,18 @@ inline float along (float t, Keys k) { const auto* a = k.begin(); if (t <= a->fi
 
 inline float kPop = 1, kRest = 0.5f, kEdge = 3, kEdgeHim = 2, kHerR = 1, kLight = 0, kCh = 1;          // how loud a k lets go, and the breath after it. how sharp a t is, hers and his: 0 as an s, 1 nearer to singers, 2 and 3 softer still. her r: 0 as short as his, 1 a little longer, and slower after a rest. the k before a t or p: 0 never lets go, above 0 a small one. how loud a ch is: 0 as it first was, with a start like a can being opened
 inline float hold() { return kLight > 0 ? 0.11f : 0.08f; }        // s from that k to the t
+// w, y (written j) and an English r (written q) are vowels that nobody stays on: oo, ee, and one in the middle. The same three end day, now and far
+inline bool glides (char c) { return c == 'w' || c == 'j' || c == 'q'; }
+inline void glide (char c, float a, Doing& to) { if (a > 0.001f) c == 'w' ? to.through (1, 0, a) : c == 'j' ? to.through (0.08f, 0.06f, a) : to.through (0.62f, 0.3f, 0.85f * a); }
 inline bool hisses (char c) { return c && std::strchr ("sSfCxzv", c); }
 inline bool silent (char c) { return c && std::strchr ("sSfCxhptk", c); }        // no voice in it
 inline char mouthOf (char c) { switch (c) { case 'z': return 's'; case 'v': return 'f'; case 'n': case 'd': case 'r': case 'R': return 't'; case 'N': case 'g': return 'k'; case 'p': case 'b': return 'm'; default: return c; } }      // N: ng. r: one tap of the tongue, R: rolled
 // from its first movement to the vowel, s. taps: s from the first to the last strike of an R
-inline float leads (char c, char next = 0, float taps = 0.084f) { return c == 't' && hisses (next) ? 0.225f : hisses (c) ? 0.19f : c == 'm' || c == 'n' || c == 'N' ? 0.19f : c == 'l' ? 0.155f : c == 'h' ? 0.14f : c == 'R' ? 0.086f + taps : c == 'r' ? 0.10f : c == 't' ? 0.18f : c == 'k' ? 0.165f : c == 'p' ? 0.155f : c && std::strchr ("bdg", c) ? 0.12f : 0.06f; }
+inline float leads (char c, char next = 0, float taps = 0.084f) { return glides (c) ? 0.13f : c == 't' && hisses (next) ? 0.225f : hisses (c) ? 0.19f : c == 'm' || c == 'n' || c == 'N' ? 0.19f : c == 'l' ? 0.155f : c == 'h' ? 0.14f : c == 'R' ? 0.086f + taps : c == 'r' ? 0.10f : c == 't' ? 0.18f : c == 'k' ? 0.165f : c == 'p' ? 0.155f : c && std::strchr ("bdg", c) ? 0.12f : 0.06f; }
 // and how much earlier than the next consonant's vowel this one's would have been
-inline float before (char c, char next) { return c == 't' && hisses (next) ? 0.f : next == 'l' || next == 'r' || next == 'R' ? (hisses (c) ? 0.10f : 0.05f) : c == 'l' || c == 'r' ? 0.09f : c == 'k' && next && std::strchr ("tp", next) ? hold() : 0.115f; }
+inline float before (char c, char next) { return c == 't' && hisses (next) ? 0.f : glides (c) || glides (next) ? (hisses (c) ? 0.1f : 0.07f) : next == 'l' || next == 'r' || next == 'R' ? (hisses (c) ? 0.10f : 0.05f) : c == 'l' || c == 'r' ? 0.09f : c == 'k' && next && std::strchr ("tp", next) ? hold() : 0.115f; }
 // when the breath of a new phrase begins, s before the vowel
-inline float breathes (char c, char next = 0, float taps = 0.084f) { return c == 't' && hisses (next) ? 0.17f : c == 'h' ? 0.13f : c == 'l' ? 0.13f : c == 'm' || c == 'n' || c == 'N' ? 0.16f : hisses (c) ? 0.17f : c == 'R' ? std::max (0.12f, 0.066f + taps) : c && std::strchr ("ptkbdg", c) ? 0.12f : c == 'r' ? 0.13f : 0.05f; }
+inline float breathes (char c, char next = 0, float taps = 0.084f) { return glides (c) ? 0.12f : c == 't' && hisses (next) ? 0.17f : c == 'h' ? 0.13f : c == 'l' ? 0.13f : c == 'm' || c == 'n' || c == 'N' ? 0.16f : hisses (c) ? 0.17f : c == 'R' ? std::max (0.12f, 0.066f + taps) : c && std::strchr ("ptkbdg", c) ? 0.12f : c == 'r' ? 0.13f : 0.05f; }
 
 // how loud a k lets go
 inline float popped (bool cold, bool woman, float across) { return kPop * (cold ? 2.5f : 1.f) * (woman ? std::exp (along (across, { { 0.13f, 3.2f }, { 0.55f, 1.1f }, { 1, 1.8f } })) : 13); }
@@ -50,6 +55,7 @@ inline void act (char c, char last, char next, float t, bool cold, bool woman, f
     const bool after = last == 'k' || last == 'p'; const float edge = woman ? kEdge : kEdgeHim;
     switch (c)
     {
+        case 'w': case 'j': case 'q': glide (c, along (t, { { cold ? -0.2f : -0.13f, 0 }, { cold ? -0.16f : -0.065f, 1 }, { -0.045f, 1 }, { 0.05f, 0 } }), to); break;
         case 'h': to.apart = std::max (to.apart, along (t, { { -0.14f, 0 }, { -0.075f, 0.35f }, { -0.04f, 0.35f }, { 0.025f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.13f, cold ? 0.f : 1.f }, { -0.08f, 0.3f }, { -0.02f, 0.3f }, { 0.035f, 1 } })); break;
         case 'l': { const float slow = woman ? 0 : 0.045f; const float from = woman ? -0.13f : -0.155f, less = cold ? 0.08f : 0; to.mouth ('l', (woman ? 1 : 1 - 0.1f * std::clamp ((jaw - 0.6f) / 0.4f, 0.f, 1.f)) * along (t, { { from - less, 0 }, { -0.065f - slow - less, 1 }, { -0.015f, 1 }, { 0.02f, 0 } })); break; }
         case 'm': case 'n': case 'N': shut (-0.14f, -0.085f, -0.015f, 0.015f); to.velum = std::max (to.velum, along (t, { { cold ? -0.26f : -0.12f, 0 }, { cold ? -0.2f : -0.08f, 1 }, { -0.03f, 1 }, { 0.0f, 0 } })); break;
@@ -93,21 +99,24 @@ inline void act (char c, char last, char next, float t, bool cold, bool woman, f
 inline std::pair<float, float> moves (char c) { return c == 'h' || (c && std::strchr ("ptk", c)) ? std::pair { -0.15f, -0.05f } : c == 'l' ? std::pair { -0.12f, 0.03f } : c == 'm' || c == 'n' || c == 'N' ? std::pair { -0.13f, -0.01f } : hisses (c) ? std::pair { -0.15f, 0.f } : c == 'r' || c == 'R' || (c && std::strchr ("bdg", c)) ? std::pair { -0.11f, -0.01f } : std::pair { -0.06f, 0.06f }; }
 
 // the consonants after a vowel, when nothing follows. t: s since the note was let go. until: when the next of them begins
-inline float until (char c) { return ! c ? 0.f : hisses (c) ? 0.13f : std::strchr ("mnNl", c) ? 0.09f : 0.1f; }
+inline float until (char c) { return ! c ? 0.f : glides (c) ? 0.07f : hisses (c) ? 0.13f : std::strchr ("mnNl", c) ? 0.09f : 0.1f; }
 inline void close (char c, float t, float until, Doing& to)
 {
+    if (glides (c)) { glide (c, along (t, { { -0.02f, 0 }, { 0.1f, 1 } }), to); return; }
     if (hisses (c)) { to.mouth (mouthOf (c), along (t, { { 0, 0 }, { 0.075f, 1 }, { until, 1 }, { until + 0.06f, 0 } })); to.apart = std::max (to.apart, along (t, { { 0.025f, 0 }, { 0.09f, 1 }, { 2, 1 } }));        // the mouth stays where it is until the breath is gone: opened before that, there is an h after the s
         to.voice = std::min (to.voice, along (t, { { 0.025f, 1 }, { 0.075f, 0 } })); return; }
     if (c == 'm' || c == 'n' || c == 'N') { to.mouth (mouthOf (c), along (t, { { 0, 0 }, { 0.06f, 1 }, { until + 0.02f, 1 }, { until + 0.06f, 0 } })); to.velum = std::max (to.velum, along (t, { { -0.03f, 0 }, { 0.05f, 1 }, { until, 1 }, { until + 0.04f, 0 } })); to.pops (mouthOf (c), 0); return; }
     if (c == 'l') { to.mouth ('l', along (t, { { 0, 0 }, { 0.07f, 1 }, { until, 1 }, { until + 0.05f, 0 } })); return; }
     if (c && std::strchr ("ptkbdg", c)) { to.mouth (mouthOf (c), along (t, { { 0, 0 }, { 0.045f, 1 }, { 0.115f, 1 }, { 0.14f, 0 } })); to.apart = std::max (to.apart, along (t, { { 0.03f, 0 }, { 0.08f, 1 }, { 0.17f, 1 }, { 0.3f, 0.5f } })); to.voice = std::min (to.voice, along (t, { { 0.01f, 1 }, { 0.05f, 0 } })); return; }
 }
+inline bool twins (char a, char b) { for (const char* p : { "td", "kg", "pb", "sz", "fv" }) if (std::strchr (p, a) && std::strchr (p, b)) return true; return a == b; }
 // two syllables sung in one breath: what ends the first one belongs to the second. sanc-tus is sa-nktus to a mouth, and without this it was "satus"
 inline Syllable joined (const Syllable& first, Syllable s)
 {
-    char all[8] {}; int n = 0; for (const char c : first.off) if (c && n < 4) all[n++] = c; for (const char c : s.on) if (c && n < 7) all[n++] = c; n = std::min (n, 4);
+    if (s.same) return s;
+    char all[8] {}; int n = 0; for (const char c : first.off) if (c && n < 4) all[n++] = c; for (const char c : s.on) if (c) { if (s.once && n > 0 && twins (all[n - 1], c)) all[n - 1] = c; else if (n < 6) all[n++] = c; }
     for (int k = 0; k < n; ++k) if (all[k] == 'n' && (all[k + 1] == 'k' || all[k + 1] == 'g')) all[k] = 'N';
     std::memset (s.on, 0, sizeof (s.on)); std::copy_n (all, n, s.on); return s;
 }
-inline float lasts (char c) { return ! c ? 0.f : hisses (c) ? (c == 's' ? 0.16f : 0.2f) : std::strchr ("mnNl", c) ? 0.17f : 0.17f; }      // how long the breath goes on for it
+inline float lasts (char c) { return ! c ? 0.f : glides (c) ? 0.12f : hisses (c) ? (c == 's' ? 0.16f : 0.2f) : std::strchr ("mnNl", c) ? 0.17f : 0.17f; }      // how long the breath goes on for it
 } // namespace tg

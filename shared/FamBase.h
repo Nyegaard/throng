@@ -92,7 +92,7 @@ public:
     const char* presetAbout() const { return presetList.empty() ? "" : presetList[(size_t) juce::jlimit (0, (int) presetList.size() - 1, program)].about; }
 
     bool ofTheSong (const juce::String& id) const { for (const auto& d : defs) if (d.song && id == d.id) return true; return false; }
-    std::function<void()> keepSong() { std::vector<std::pair<const char*, float>> had; for (size_t k = 0; k < defs.size(); ++k) if (defs[k].song) had.push_back ({ defs[k].id, value ((int) k) }); return [this, had] { for (const auto& [id, v] : had) set (id, v); }; }
+    virtual std::function<void()> keepSong() { std::vector<std::pair<const char*, float>> had; for (size_t k = 0; k < defs.size(); ++k) if (defs[k].song) had.push_back ({ defs[k].id, value ((int) k) }); return [this, had] { for (const auto& [id, v] : had) set (id, v); }; }
     virtual int pickup() const { return 0; }                 // samples: how long before its note a sound can begin
     virtual juce::String ailing() const { return {}; }       // what kept it from playing everything since it was prepared, if anything did
 

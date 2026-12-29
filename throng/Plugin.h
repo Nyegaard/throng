@@ -35,7 +35,13 @@ public:
     juce::String trouble;
     int pickup() const override { return value (pAhead) > 0.5f ? early.load() : 0; }
 
+
+    // For a plugin that is built around this one and reads the words itself (Antiphon): which syllable falls where in the block that comes next, in order.
+    // The last one stays until there is another. While prompted is on, Words, Consonants and Roll r have no say
+    struct Told { int at = 0; Syllable word; }; std::vector<Told> told; bool prompted = false;
+
 private:
+    Syllable prompt;
     void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
     void handleAsyncUpdate() override { const int late = basic + pickup(); if (late != getLatencySamples()) setLatencySamples (late); }
     std::atomic<int> basic { 0 }, early { 0 };               // samples: how late the card's answers are, and what singing ahead adds to that

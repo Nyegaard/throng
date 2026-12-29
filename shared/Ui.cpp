@@ -268,6 +268,7 @@ void Frame::watch()
         float sum = 0; for (auto& r : cardStats.run) sum += r.load();
         canvas.painter->soundLoad = sum / (float) tf::Stats::kHistory / juce::jmax (0.01f, cardStats.budget.load());
     }
+    if (playWhat != nullptr && phrase.getSelectedId() != *playWhat + 1) phrase.setSelectedId (*playWhat + 1, juce::dontSendNotification);
     if (playing != nullptr) { const bool on = playing->load(); play.setButtonText (on ? "Stop" : "Play"); play.setToggleState (on, juce::dontSendNotification); }
 }
 Frame::~Frame() { canvas.end(); setLookAndFeel (nullptr); }
