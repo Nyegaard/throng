@@ -5,11 +5,13 @@
 #include <cstring>
 
 #ifdef TG_TRIALS
-  #define TG_TRIAL(word) , word.trial, word.start
-  #define TG_FINISH(word) , word.finish
+  #define TG_TRIAL(word, j) , word.trial, word.start, word.starting (word.on[j], word.on[j + 1])
+  #define TG_FINISH(word, one) , word.finish, word.ending (one)
+  #define TG_LASTS(word, one, s) (word.ending (one) != nullptr ? word.ending (one)[12] : (s))
 #else
-  #define TG_TRIAL(word)
-  #define TG_FINISH(word)
+  #define TG_TRIAL(word, j)
+  #define TG_FINISH(word, one)
+  #define TG_LASTS(word, one, s) (s)
 #endif
 namespace tg
 {
@@ -213,9 +215,9 @@ void Engine::fill (int slot, const float* const*)
         {
             if (v.word.x < 0) v.atX = c.across;
             if (v.word.y < 0) v.atY = c.open;
-            const float quick = std::max (0.2f, v.word.quick); const int n = (int) std::strlen (v.word.on); float at1 = 0; for (int j = n - 1; j >= 0; --j) { if (j < n - 1) at1 -= before (v.word.on[j], v.word.on[j + 1], v.word.flow); act (v.word.on[j], j > 0 ? v.word.on[j - 1] : 0, v.word.on[j + 1], v.tick / quick - at1 - slides (v.word.on[j], v.word.on[j + 1], v.word.flow), v.cold && j == 0, woman, v.x, v.y, v.word.roll, v.word.every, does TG_TRIAL (v.word)); if (j < n - 1 && silent (v.word.on[j]) && silent (v.word.on[j + 1])) { const float gap = before (v.word.on[j], v.word.on[j + 1], v.word.flow), t1 = v.tick / quick - at1; if (t1 > -0.03f && t1 < gap - 0.1f) { does.voice = 0; if (v.word.on[j] != 'k') does.apart = std::max (does.apart, 0.5f); } } }          // no voice between s and p
+            const float quick = std::max (0.2f, v.word.quick); const int n = (int) std::strlen (v.word.on); float at1 = 0; for (int j = n - 1; j >= 0; --j) { if (j < n - 1) at1 -= before (v.word.on[j], v.word.on[j + 1], v.word.flow); act (v.word.on[j], j > 0 ? v.word.on[j - 1] : 0, v.word.on[j + 1], v.tick / quick - at1 - slides (v.word.on[j], v.word.on[j + 1], v.word.flow), v.cold && j == 0, woman, v.x, v.y, v.word.roll, v.word.every, does TG_TRIAL (v.word, j)); if (j < n - 1 && silent (v.word.on[j]) && silent (v.word.on[j + 1])) { const float gap = before (v.word.on[j], v.word.on[j + 1], v.word.flow), t1 = v.tick / quick - at1; if (t1 > -0.03f && t1 < gap - 0.1f) { does.voice = 0; if (v.word.on[j] != 'k') does.apart = std::max (does.apart, 0.5f); } } }          // no voice between s and p
             breath1 = ! v.cold || n == 0 || v.tick / quick > at1 - breathes (v.word.on[0], v.word.on[1], (v.word.roll - 1) * v.word.every) - 0.03f; const auto from = moves (n ? v.word.on[0] : 0).first + at1, to1 = moves (n ? v.word.on[n - 1] : 0).second; const float there = ease ((v.tick / quick - from) / std::max (0.03f, to1 - from)); mx = v.fromX + (v.atX - v.fromX) * there; my = v.fromY + (v.atY - v.fromY) * there;
-            if (! v.held && v.word.off[0] && v.began) { float from1 = 0; for (int j = 0; j < 3 && v.word.off[j]; ++j) { const char one = v.word.off[j]; const bool more = v.word.off[j + 1] != 0; const float then = more ? until (one) : 9.f; const char last = j > 0 ? v.word.off[j - 1] : 0; close (one, v.tock - from1, then, last, woman, does TG_FINISH (v.word)); if (more) from1 += then; else { ends = v.tock < lasts (one, last, woman) + from1; hissing = hisses (one); puffs = one == 't' && (! last || glides (last)); } } }
+            if (! v.held && v.word.off[0] && v.began) { float from1 = 0; for (int j = 0; j < 3 && v.word.off[j]; ++j) { const char one = v.word.off[j]; const bool more = v.word.off[j + 1] != 0; const float then = more ? until (one) : 9.f; const char last = j > 0 ? v.word.off[j - 1] : 0; close (one, v.tock - from1, then, last, woman, does TG_FINISH (v.word, one)); if (more) from1 += then; else { ends = v.tock < TG_LASTS (v.word, one, lasts (one, last, woman)) + from1; hissing = hisses (one); puffs = one == 't' && (! last || glides (last)); } } }
             if (does.pull > 0) { mx += (does.pullX - mx) * does.pull; my += (does.pullY - my) * does.pull; }
             const auto dark = [] (float x, float y) { return (x > 0.6f || y < 0.4f) && y < 0.6f ? 1.f : 0.f; }; const float to2 = dark (v.atX, v.atY); does.calm = std::pow (woman ? 0.30f : 0.44f, v.held ? 0.5f * (dark (v.fromX, v.fromY) + to2) : to2);           // u, i and y are softer than the others, and next to them the same s sticks out. Between one of each it is half way, and stays there
         }

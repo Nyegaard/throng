@@ -18,6 +18,9 @@ struct Syllable { char on[7] {}, off[4] {}; float x = -1, y = -1, hx = -1, hy = 
     const Shape* trial = nullptr;          // other numbers for w, y, r, g, v and z, for a search
     const float* finish = nullptr;         // and for how a t, b, d or g ends a word
     const float* start = nullptr;          // and for an s or a t before a vowel
+    const float* stop = nullptr; char stopOf = 0; bool stopEnds = false;          // and for a b, d, p or k: which one, and whether it is one that ends a word
+    const float* starting (char c, char next) const { return ! stopEnds && stopOf && (c == stopOf || (next == stopOf && c && std::strchr ("wjq", c))) ? stop : nullptr; }
+    const float* ending (char c) const { return stopEnds && c == stopOf ? stop : nullptr; }
 #endif
 };       // flows: its consonants overlap when one person sings it (flow: how much, the engine's own business). hx, hy: where the women sing that vowel, if it isn't the same spot: the chart is laid out by their mouths, not by Hz. roll: how often the tongue strikes in an R, and s from one to the next. lead: s from the event to the vowel (below 0: as long as the consonants take). quick: below 1 they are over sooner. same: another note on the syllable before, whose last consonants have to wait. once: a letter that ends the last syllable and begins this one is said once
 
@@ -90,13 +93,35 @@ inline float kEss[2][8] { { -.035f, .035f, -.115f, -.06f, -.005f, -.02f, .02f, 1
 // and a t: the tip lets go, and how long that takes; how loud, and the hiss after it; the narrow place behind it goes, and is gone; the folds, and when they have closed; the voice comes back, and is there; the hiss ends and begins, kHz
 inline float kTea[2][12] { { -.0636f, .0189f, 2, .5f, -.0586f, -.0138f, .2945f, -.0115f, -.0439f, .0118f, 5.95f, 3.76f }, { -.0492f, .0276f, .9f, .5f, -.0351f, .0161f, .2142f, .0265f, -.0462f, .018f, 9.417f, 2.963f } };
 
+// a b, d, p or k by numbers, before a vowel. 0 into it, 1 how long it is shut, 2 when it lets go, s from the vowel, 3 how long that takes; 4 the voice while it is shut, 5 when it comes back after that, 6 how long that takes; 7 the folds, 8 how long until they are closed again;
+// 9 how loud it lets go (e to the), 10 for how long, 11 and the hiss after it (e to the); 12, 13 where that ends and begins, kHz; 14 how far it is still shut 7 ms later; 15, 16 the glide before it: how much later, how much slower; 17 the noise at the lips (e to the)
+inline void stopped (char c, const float* z, float t, bool cold, float loud, float rest, Doing& to)
+{
+    const char own = mouthOf (c); const bool voiced = c == 'b' || c == 'd', lips = own == 'm'; const float first = cold ? -9.f : 0.002f - leads (c), opens = z[2], open = opens + std::max (0.009f, z[3]), from = std::max (first, opens - z[1] - z[0]), shut = std::max (from + 0.012f, opens - z[1]), less = cold ? 0.08f : 0, then = std::max (shut + 0.003f, opens - 0.002f);
+    to.mouth (own, along (t, { { from - less, 0 }, { shut - less, 1 }, { std::max (shut, opens), 1 }, { std::max (shut, opens) + 0.007f, z[14] }, { std::max (shut, opens) + open - opens, 0 } }));
+    if (t < open + 0.03f && t > from - less) { const float pop = loud * std::exp (z[9]), after = rest * std::exp (z[11]); to.pops (own, along (t, { { opens - 0.009f, 0 }, { opens, pop }, { opens + z[10], pop }, { opens + z[10] + 0.01f, after } })); if (t > opens - 0.012f) { to.top = 1000 * z[12]; to.base = 1000 * z[13]; } if (lips) to.puff = t < opens - 0.009f ? 0.f : std::exp (z[17]); }
+    to.apart = std::max (to.apart, along (t, { { shut, 0 }, { std::min (shut + 0.045f, then), z[7] }, { then + 0.002f, z[7] }, { then + 0.004f + z[8], 0 } }));
+    to.voice = std::min (to.voice, along (t, { { shut - 0.02f, cold && ! voiced ? 0.f : 1.f }, { shut + 0.01f, z[4] }, { std::max (shut + 0.012f, opens + z[5]), z[4] }, { std::max (shut + 0.012f, opens + z[5]) + z[6], 1 } }));
+}
+// and one that ends a word. 0 into it, 1 how long it is shut, 2 how long it takes to let go; 3 the voice behind it, 4 and after it, 5 how fast that fades; 6 how loud it lets go, 7 the hiss after it (both e to the), 8 for how long; 9 the folds; 10, 11 where the hiss ends and begins, kHz; 12 how long the breath goes on; 13 the noise at the lips (e to the)
+inline void endsShut (char c, const float* z, float t, Doing& to)
+{
+    const char own = mouthOf (c); const bool voiced = c == 'b' || c == 'd'; const float go = z[0] + z[1], open = go + std::max (0.012f, z[2]), a = std::exp (z[6]), b = std::exp (z[7]);
+    to.mouth (own, along (t, { { 0, 0 }, { z[0], 1 }, { go, 1 }, { open, 0 } })); to.pops (own, along (t, { { go - 0.009f, 0 }, { go, a }, { go + 0.01f, a }, { go + 0.02f, b }, { go + 0.021f + z[8], b }, { go + 0.045f + z[8], 0 } }));
+    if (t > 0.03f) { to.top = 1000 * z[10]; to.base = 1000 * z[11]; if (own == 'm') to.puff = along (t, { { go - 0.009f, 0 }, { go, std::exp (z[13]) }, { go + 0.021f + z[8], std::exp (z[13]) }, { go + 0.045f + z[8], 0 } }); }
+    if (voiced) { to.apart = std::max (to.apart, along (t, { { open, 0 }, { open + z[5], z[9] } })); to.voice = std::min (to.voice, along (t, { { 0.005f, 1 }, { z[0] + 0.005f, z[3] }, { go, z[3] }, { go + 0.01f, z[4] }, { open + 0.001f, z[4] }, { open + 0.002f + z[5], 0 } })); }
+    else { to.apart = std::max (to.apart, along (t, { { 0.03f, 0 }, { 0.08f, z[9] }, { 2, z[9] } })); to.voice = std::min (to.voice, along (t, { { 0.01f, 1 }, { 0.05f, 0 } })); }
+}
+
 // t: s from the vowel. cold: after a rest, so the mouth is ready before the breath comes
-inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const Shape* trial = nullptr, const float* start = nullptr)      // across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
+inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const Shape* trial = nullptr, const float* start = nullptr, const float* stop = nullptr)      // across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
 {
     const auto shut = [&] (float from, float closed, float opens, float open) { to.mouth (mouthOf (c), along (t, { { cold ? from - 0.08f : from, 0 }, { cold ? closed - 0.08f : closed, 1 }, { opens, 1 }, { open, 0 } })); };
     if (c && std::strchr ("nNdrR", c) && t > -0.18f && t < 0) to.pops (mouthOf (c), 0);        // only what is meant to hiss does: without this the tap of his r had a click in it
     if (const int k = shaped (c); k >= 0) { form (trial != nullptr ? *trial : kShape[woman ? 1 : 0][k], t, cold, to); return; }
     const bool after = last == 'k' || last == 'p';
+    if (stop != nullptr && ! glides (c)) { stopped (c, stop, t, cold, c == 'k' ? popped (cold, woman, across) : 1.f, c == 'k' ? kRest : 1.f, to); return; }
+    if (stop != nullptr) { const bool quick = next == 'd' || next == 'b'; const float s = stop[15], w = stop[16]; glide (c, along (t, { { (quick ? -0.11f : -0.13f) * w + s, 0 }, { (quick ? -0.05f : -0.065f) * w + s, 1 }, { (quick ? -0.035f : -0.045f) * w + s, 1 }, { (quick ? 0 : 0.05f * w) + s, 0 } }), to); return; }
     switch (c)
     {
         case 'w': case 'j': case 'q': if (next == 'd' || next == 'b') { glide (c, along (t, { { -0.11f, 0 }, { -0.05f, 1 }, { -0.035f, 1 }, { 0, 0 } }), to); break; } glide (c, along (t, { { cold ? -0.2f : -0.13f, 0 }, { cold ? -0.16f : -0.065f, 1 }, { -0.045f, 1 }, { 0.05f, 0 } }), to); break;
@@ -153,8 +178,9 @@ inline std::pair<float, float> moves (char c) { return c == 'h' || (c && std::st
 
 // the consonants after a vowel, when nothing follows. t: s since the note was let go. until: when the next of them begins
 inline float until (char c) { return ! c ? 0.f : glides (c) ? 0.07f : hisses (c) ? 0.13f : std::strchr ("mnNl", c) ? 0.09f : 0.1f; }
-inline void close (char c, float t, float until, char after, bool woman, Doing& to, const float* trial = nullptr)
+inline void close (char c, float t, float until, char after, bool woman, Doing& to, const float* trial = nullptr, const float* stop = nullptr)
 {
+    if (stop != nullptr) { endsShut (c, stop, t, to); return; }
     if (glides (c)) { glide (c, along (t, { { -0.02f, 0 }, { 0.1f, 1 } }), to); return; }
     if (c == 'z' || c == 'v')          // is, heave: half a hum and half a hiss. Without the hum they are an s and an f
     {
