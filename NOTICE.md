@@ -15,7 +15,7 @@ Throng is Copyright (C) 2026 Nyegaard, and free software under the [GNU Affero G
 Numbers were learned from these: how loud, how bright, how fast. None of their recordings are in the plugin or in this repo.
 
 - **VocalSet** by Julia Wilkins, Prem Seetharaman, Alison Wahl and Bryan Pardo (2018, CC BY 4.0), with the pitches of **Annotated-VocalSet** by Behnam Faghih and
-  Joseph Timoney (2022, CC BY 4.0): the tone of the voices, and the ch in "Dona nobis pacem".
+  Joseph Timoney (2022, CC BY 4.0): the tone of the voices, the ch in "Dona nobis pacem", and in "Row, row, row your boat" how a word ends and how long its vowel gets.
 - **Larynx Microphone Singer-Songwriter Dataset 1** by Schwär, Krause, Fast, Rosenzweig, Scherbaum and Müller (2024, CC BY 4.0): how long and how loud real singers'
   consonants are.
 - The recordings of the two people in the Dresden set: their vowels and hissing letters.
