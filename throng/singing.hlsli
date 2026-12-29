@@ -29,7 +29,7 @@ struct Doors { float3 lo, hi; float loss, spring, skin, lip, push; };
 uint2 pack (float4 v) { const uint4 h = f32tof16 (v); return uint2 (h.x | h.y << 16, h.z | h.w << 16); }
 float4 unpack (uint2 v) { return float4 (f16tof32 (v.x), f16tof32 (v.x >> 16), f16tof32 (v.y), f16tof32 (v.y >> 16)); }
 
-[numthreads (1024, 1, 1)]
+[numthreads (THREADS, 1, 1)]
 void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
 {
 #ifdef TALK
@@ -38,17 +38,17 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
     const Singer q = who[group.x];
 #endif
     const uint base = q.slot * 3 * ROOM, lanes = WaveGetLaneCount(), cells = q.cells;
-    float skin[PAGES]; uint2 c0[PAGES], c1[PAGES], c2[PAGES]; uint3 near[PAGES]; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * 1024 + me; const bool on = i < cells && ! q.fresh; air[i] = on ? state[base + i] : 0; air[ROOM + i] = on ? state[base + ROOM + i] : 0; skin[r] = on ? state[base + 2 * ROOM + i] : 0; near[r] = i < cells ? links.Load3 (q.links + i * 12) : 0; c0[r] = c1[r] = c2[r] = 0; } }
+    float skin[PAGES]; uint2 c0[PAGES], c1[PAGES], c2[PAGES]; uint3 near[PAGES]; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * THREADS + me; const bool on = i < cells && ! q.fresh; air[i] = on ? state[base + i] : 0; air[ROOM + i] = on ? state[base + ROOM + i] : 0; skin[r] = on ? state[base + 2 * ROOM + i] : 0; near[r] = i < cells ? links.Load3 (q.links + i * 12) : 0; c0[r] = c1[r] = c2[r] = 0; } }
     float phase = 0, flow = 0, cycle = 1, n1 = 0, n2 = 0, meet = 0, wide = 1, turns = 0; uint luck = q.seed; if (me < 32 && ! q.fresh) { const uint f = q.slot * HELD; phase = folds[f]; flow = folds[f + 1]; cycle = folds[f + 2]; n1 = folds[f + 3]; n2 = folds[f + 4]; wide = 1 + folds[f + 5]; turns = folds[f + 6]; }
     if (q.fresh) { phase = rnd (q.seed); cycle = 1; }
     const float along = (me + 0.5) / 32, late = q.zip * (along - 0.5), bow = sin (along * kAny * 0.5) * q.swing, rest = q.behind * (1 - along);
 #ifdef TALK
-    uint2 c3[PAGES]; float2 port[PAGES]; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * 1024 + me; c3[r] = 0; port[r] = me < 32 && i < cells ? float2 (asfloat (links.Load (q.nose + i * 4)), 0) : 0; } }
+    uint2 c3[PAGES]; float2 port[PAGES]; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * THREADS + me; c3[r] = 0; port[r] = me < 32 && i < cells ? float2 (asfloat (links.Load (q.nose + i * 4)), 0) : 0; } }
     const uint keep = q.slot * HELD; const float unit = dense * speed, cm2 = 100 / (5.617 * 5.617); float Ug = 0, drop = 0, wasS = 0, Ul = 0, wasQ = 0, lipsBack = 0, wasL = 0, jetLow = 0, lipLow = 0, wasX = 0, hiss = 0, sighLow = 0, S1 = 0, L1 = 0; float2 t0 = 0, t1 = 0, t2 = 0, t3 = 0; float sigh1 = 0, sigh2 = 0, puff1 = 0; const float soft4 = 1 - exp (-6.2831853 * 4000 * dt);
     const bool green = q.fresh || q.opener; if (! green) { Ug = folds[keep + 8]; drop = folds[keep + 9]; wasS = folds[keep + 10]; Ul = folds[keep + 11]; wasQ = folds[keep + 12]; lipsBack = folds[keep + 13]; wasL = folds[keep + 14]; jetLow = folds[keep + 15]; lipLow = folds[keep + 16]; wasX = folds[keep + 17]; hiss = folds[keep + 18]; sighLow = folds[keep + 19]; t0 = float2 (folds[keep + 20], folds[keep + 21]); t1 = float2 (folds[keep + 22], folds[keep + 23]); t2 = float2 (folds[keep + 24], folds[keep + 25]); t3 = float2 (folds[keep + 26], folds[keep + 27]); sigh1 = folds[keep + 28]; sigh2 = folds[keep + 29]; puff1 = folds[keep + 30]; }
     // Two things a vowel can do without, but behind a closed mouth the push would leak away: the skin springs back, and what is lost along the walls is lost
     // from what moves, not from pressure that stands still
-    float sunk[PAGES], still[PAGES]; const uint base2 = q.sunk; const float taut = dt * 3.0e6 / 15; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * 1024 + me; sunk[r] = green ? 0 : state[base2 + i]; still[r] = green ? air[i] : state[base2 + ROOM + i]; } } const float settle = 1 - exp (-6.2831853 * 30 * dt);
+    float sunk[PAGES], still[PAGES]; const uint base2 = q.sunk; const float taut = dt * 3.0e6 / 15; { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * THREADS + me; sunk[r] = green ? 0 : state[base2 + i]; still[r] = green ? air[i] : state[base2 + ROOM + i]; } } const float settle = 1 - exp (-6.2831853 * 30 * dt);
     if (me < 32) { nose[me] = green ? 0 : folds[keep + 32 + me]; nose[32 + me] = green ? 0 : folds[keep + 64 + me]; }
     const float gl = tan (3.14159265 * q.low * dt), gh = tan (3.14159265 * q.high * dt); const uint luck2 = q.seed * 747796405u + 2891336453u;
     // the piece of the nose this thread looks after: how large it is, and how wide to the pieces before and after it
@@ -67,7 +67,7 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
 #endif
             [unroll] for (uint r = 0; r < PAGES; ++r)
             {
-                const uint i = r * 1024 + me; if (i >= cells) continue; float4 a = 0, b = 0; float2 c = 0;
+                const uint i = r * THREADS + me; if (i >= cells) continue; float4 a = 0, b = 0; float2 c = 0;
                 [unroll] for (uint k = 0; k < 3; ++k) { const uint at = ((q.slot * 3 + (q.newest + 1 + k) % 3) * ROOM + i) * 20; const uint4 x = mouths.Load4 (at); const uint y = mouths.Load (at + 16); a += w[k] * unpack (x.xy); b += w[k] * unpack (x.zw); c += w[k] * float2 (f16tof32 (y), f16tof32 (y >> 16)); }
                 const float ways = a.x + a.y + a.z + a.w + b.x + b.y + b.w, V = max (max (b.z, (ways - b.w * 0.5) / 6), 0.02), v = lam / V;           // b.z how full, b.w lips; c.x skin, c.y folds
                 const float shut = saturate (1 - ways * 20);                                  // air caught in a corner that has closed must not wait there with its pressure until it opens again
@@ -96,14 +96,14 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
         const uint noseNow = (s & 1) * 32, noseNext = 32 - noseNow; float fromNose = 0, away = 0; const float sigh = lerp (q.sigh0, q.sigh1, f);
         if (me < 32)
         {
-            float P0 = 0; [unroll] for (uint r = 0; r < PAGES; ++r) if (r * 1024 + me < cells) P0 += port[r].x * air[now + r * 1024 + me]; P0 = WaveActiveSum (P0); const float n0 = nose[noseNow], open1 = lerp (q.velum0, q.velum1, f) * cm2 * 0.5617; fromNose = open1 * (n0 - P0);
+            float P0 = 0; [unroll] for (uint r = 0; r < PAGES; ++r) if (r * THREADS + me < cells) P0 += port[r].x * air[now + r * THREADS + me]; P0 = WaveActiveSum (P0); const float n0 = nose[noseNow], open1 = lerp (q.velum0, q.velum1, f) * cm2 * 0.5617; fromNose = open1 * (n0 - P0);
             const float p = nose[noseNow + me], v = lam / nV, plug = lam * sqrt (6.2831853 / (noseArea (TUBE) * cm2)); float pull = nA * (nose[noseNow + max (me, 1u) - 1] - p) + nB * (nose[noseNow + min (me + 1, 31u)] - p) + nS * (nose[noseNow + side] - p); if (me == 0) pull -= fromNose;
             const float rubs = 144 * dt, w1 = me < TUBE + 2 ? (2 * p - nose[noseNext + me] * (1 - rubs) + v * lam * pull + v * nEnd * (1 - plug) * p) / (1 + rubs + v * nEnd) : 0; nose[noseNext + me] = w1; away = WaveActiveSum (nEnd * (w1 - p + plug * p));
         }
 #endif
         if (me < 32)
         {
-            float above = 0; [unroll] for (uint r = 0; r < PAGES; ++r) if (r * 1024 + me < cells) above += f16tof32 (c2[r].y >> 16) * air[now + r * 1024 + me];
+            float above = 0; [unroll] for (uint r = 0; r < PAGES; ++r) if (r * THREADS + me < cells) above += f16tof32 (c2[r].y >> 16) * air[now + r * THREADS + me];
             above = WaveActiveSum (above); const float g = saturate ((f - q.start) / (1 - q.start)), much = lerp (q.much0, q.much1, g) * wide, open = lerp (q.open0, q.open1, f) + rest, r0 = sin (kAny * phase), turned = kAny * phase - q.skew * r0 * r0 - late, a1 = sin (turned), a2 = sin (turned - q.lag);          // they close along their length one bit after the other, like a zipper, and faster than they open
             const float gap = WaveActiveSum (max (0, min (open + bow * much * a1, open + bow * much * a2))) * 2 * q.length / 32, A = max (gap, 2e-8);
             // noise where the air squeezes through, once it goes fast enough
@@ -124,7 +124,7 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
         float out1 = 0; const float carryNow = lerp (q.carry0, q.carry1, f);
         [unroll] for (uint r = 0; r < PAGES; ++r)
         {
-            const uint i = r * 1024 + me; if (i >= cells) continue;
+            const uint i = r * THREADS + me; if (i >= cells) continue;
             const float p = air[now + i]; const float4 a = unpack (c0[r]), b = unpack (c1[r]), c = unpack (c2[r]); const uint3 n = near[r];
             const float pull = a.x * (air[now + (n.x & 65535)] - p) + a.y * (air[now + (n.x >> 16)] - p) + a.z * (air[now + (n.y & 65535)] - p) + a.w * (air[now + (n.y >> 16)] - p) + b.x * (air[now + (n.z & 65535)] - p) + b.y * (air[now + (n.z >> 16)] - p);
         #ifdef TALK
@@ -142,7 +142,7 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
 #ifdef TALK
         const float4 mine = float4 (WaveActiveSum (out1), WaveActiveSum (force), S1, L1); if (WaveIsFirstLane()) sums[turn + me / lanes] = mine; if (me == 0) stream[s & 1] = flow;
         GroupMemoryBarrierWithGroupSync();
-        const uint lane = me % lanes; const float4 all4 = WaveActiveSum (lane < 1024 / lanes ? sums[turn + lane] : 0); const float L = all4.w, S = all4.z;
+        const uint lane = me % lanes; const float4 all4 = WaveActiveSum (lane < THREADS / lanes ? sums[turn + lane] : 0); const float L = all4.w, S = all4.z;
         if (me == 0) heard[q.slot * room + s] = (all4.x + away) * cell * cell / (12.5663706 * speed * dt);
         // out between the lips: it loses its push there as well, and what still flows when they close has to go somewhere
         const float die1 = bell (hash (luck2 + s)), die2 = bell (hash (luck2 + 0x9e3779b9u + s));
@@ -165,13 +165,13 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
 #else
         const float w1 = WaveActiveSum (out1); if (WaveIsFirstLane()) part[turn + me / lanes] = w1;
         GroupMemoryBarrierWithGroupSync();
-        if (me < 32) { const float all = WaveActiveSum (me < 1024 / lanes ? part[turn + me] : 0); if (me == 0) heard[q.slot * room + s] = all * cell * cell / (12.5663706 * speed * dt); }
+        if (me < 32) { const float all = WaveActiveSum (me < THREADS / lanes ? part[turn + me] : 0); if (me == 0) heard[q.slot * room + s] = all * cell * cell / (12.5663706 * speed * dt); }
 #endif
     }
     GroupMemoryBarrierWithGroupSync();
-    { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * 1024 + me; if (i < cells) { state[base + i] = air[i]; state[base + ROOM + i] = air[ROOM + i]; state[base + 2 * ROOM + i] = skin[r]; } } }
+    { [unroll] for (uint r = 0; r < PAGES; ++r) { const uint i = r * THREADS + me; if (i < cells) { state[base + i] = air[i]; state[base + ROOM + i] = air[ROOM + i]; state[base + 2 * ROOM + i] = skin[r]; } } }
 #ifdef TALK
-    { [unroll] for (uint r = 0; r < PAGES; ++r) { state[base2 + r * 1024 + me] = sunk[r]; state[base2 + ROOM + r * 1024 + me] = still[r]; } }
+    { [unroll] for (uint r = 0; r < PAGES; ++r) { state[base2 + r * THREADS + me] = sunk[r]; state[base2 + ROOM + r * THREADS + me] = still[r]; } }
     if (me < 32) { folds[keep + 32 + me] = nose[me]; folds[keep + 64 + me] = nose[32 + me]; }
     if (me == 0) { folds[keep + 8] = Ug; folds[keep + 9] = drop; folds[keep + 10] = wasS; folds[keep + 11] = Ul; folds[keep + 12] = wasQ; folds[keep + 13] = lipsBack; folds[keep + 14] = wasL; folds[keep + 15] = jetLow; folds[keep + 16] = lipLow; folds[keep + 17] = wasX; folds[keep + 18] = hiss; folds[keep + 19] = sighLow; folds[keep + 20] = t0.x; folds[keep + 21] = t0.y; folds[keep + 22] = t1.x; folds[keep + 23] = t1.y; folds[keep + 24] = t2.x; folds[keep + 25] = t2.y; folds[keep + 26] = t3.x; folds[keep + 27] = t3.y; folds[keep + 28] = sigh1; folds[keep + 29] = sigh2; folds[keep + 30] = puff1; }
 #endif

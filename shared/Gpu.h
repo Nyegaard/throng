@@ -1,4 +1,7 @@
 #pragma once
+#if defined (__APPLE__)
+ #include "GpuMac.h"
+#else
 // The graphics card: Direct3D 12 compute, nothing else (no CUDA, no SDK to install).
 // Any graphics card with DirectX 12 and shader model 6 will do.
 //
@@ -57,6 +60,8 @@ public:
     Buffer fromCard (uint64_t bytes);      // the card writes, the processor reads
     Kernel kernel (const void* code, size_t size);     // made once, then remembered: the driver can take seconds over a new one
 
+    bool wide() const;                                // at least 32 threads side by side?
+    bool testLose();                                  // for the checks: lose the card, as when the driver crashes
     std::string autopsy() const;                      // for the checks: why the card was lost
     bool lost() const { return dead.load() || FAILED (device->GetDeviceRemovedReason()); }
 
@@ -120,6 +125,7 @@ public:
         list->ResourceBarrier (1, &b);
     }
     void copy (const Buffer& to, uint64_t toAt, const Buffer& from, uint64_t fromAt, uint64_t bytes);
+    void carry (const Buffer& to, uint64_t toAt, const Buffer& from, uint64_t fromAt, uint64_t bytes) { list->CopyBufferRegion (to.res.Get(), toAt, from.res.Get(), fromAt, bytes); }      // the same for what no kernel has touched yet in this job
     ID3D12GraphicsCommandList* list;
     ID3D12CommandSignature* sized;
 };
@@ -175,3 +181,11 @@ private:
     void calibrate();
 };
 } // namespace tf
+#endif
+
+#if defined (__aarch64__)
+namespace tf { inline void breathe() { __asm__ __volatile__ ("yield"); } }       // while spinning: leaves something for others
+#else
+ #include <immintrin.h>
+namespace tf { inline void breathe() { _mm_pause(); } }
+#endif

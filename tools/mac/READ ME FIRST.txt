@@ -1,0 +1,34 @@
+THRONG FOR MAC, a test version
+A choir of simulated throats that sings on your graphics chip.
+https://github.com/Nyegaard/throng
+
+
+YOU NEED
+A Mac with an Apple chip (M1 or later) and macOS 13 or later.
+So far it has only been tested on one kind of chip, an M4 Pro. A smaller one may not keep up with the bigger choirs.
+
+1. Unpack the zip, if your browser hasn't done so already.
+2. Open Terminal. Type  sh  and a space, drag the file install.sh from this folder into the Terminal window, and press Return.
+   It copies Throng.vst3 and Throng.component to your own plug-in folder (Library/Audio/Plug-Ins in your home folder).
+   The files aren't signed with an Apple developer account, so macOS would block them. The script takes the "downloaded"
+   mark off these files and changes nothing else. It is short: open it in a text editor first if you like.
+3. Let your music program look for new plugins, or start it again.
+   Logic and GarageBand use the Audio Unit, most others the VST3.
+4. Press Play in Throng's window, or pick the preset Sanctus and hold some chords.
+
+Throng.app is the same choir without a music program. Open it after step 2.
+The very first time, a few seconds can pass before it sings: your Mac is preparing the programs for its graphics chip.
+
+
+HOW DID IT GO?
+Whether it works or not, please say so, with the name of your Mac's chip:
+https://github.com/Nyegaard/throng/issues
+
+If the sound stutters: fewer Singers, Consonants off, or a larger buffer in your music program.
+With Consonants on, the vowel comes about a sixth of a second after the key, so play a little early.
+
+To remove it, delete Throng.vst3 and Throng.component from Library/Audio/Plug-Ins in your home folder.
+
+
+Free software under the GNU AGPL, version 3 or later: see LICENSE and NOTICE.md. The source code is at the address
+above. The music you make with it is yours.

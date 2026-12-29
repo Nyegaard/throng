@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <immintrin.h>
 
 #pragma comment (lib, "d3d12.lib")
 #pragma comment (lib, "dxgi.lib")
@@ -36,6 +35,9 @@ std::shared_ptr<Gpu> Gpu::get()
 }
 
 Gpu::~Gpu() = default;
+
+bool Gpu::wide() const { D3D12_FEATURE_DATA_D3D12_OPTIONS1 can {}; return SUCCEEDED (device->CheckFeatureSupport (D3D12_FEATURE_D3D12_OPTIONS1, &can, sizeof (can))) && can.WaveOps && can.WaveLaneCountMin >= 32; }
+bool Gpu::testLose() { Com<ID3D12Device5> d; if (FAILED (device.As (&d))) return false; d->RemoveDevice(); return true; }
 
 std::string Gpu::autopsy() const
 {
@@ -269,7 +271,7 @@ bool Line::wait (int slot, double maxMs, bool spin)
     // short waits by spinning (waking a sleeping thread costs more than most jobs take)
     while (spin && nowMs() - t0 < std::min (maxMs, 1.0))
     {
-        for (int i = 0; i < 32; ++i) _mm_pause();
+        for (int i = 0; i < 32; ++i) breathe();
         if (fence->GetCompletedValue() >= ticket) return true;
     }
     const double left = maxMs - (nowMs() - t0);

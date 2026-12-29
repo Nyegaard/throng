@@ -15,6 +15,9 @@ namespace tg
 #endif
 constexpr int kMost = TG_MOST, kChunk = 256, kLongest = 1024;      // singers; samples in a chunk at up to 60 kHz; steps in one, at most
 
+// -1 to 1. Every maker's uniform_real_distribution rolls differently, and a song should have the same singers on every computer: this is how Microsoft's does it
+inline float roll (std::minstd_rand& g) { uint32_t s; do s = (uint32_t) g() - 1u; while (s >= 127u << 24); return (float) (s / 127u) * (1 / 16777216.f) * 2.f - 1.f; }
+
 struct Controls
 {
     float across = 0.5f, open = 1;      // the spot on the vowel chart: front to back, closed to open
@@ -110,7 +113,7 @@ private:
     std::vector<uint32_t> linksAt; std::array<std::array<float, 2>, kMost> warmth {}; std::array<float, kLongest> warmed {};
     int64_t now = 0; int count = 0; float bendBy = 0, bendNow = 0, topNow = 0.6f;
     std::minstd_rand rng { 11 };
-    float dice() { return std::uniform_real_distribution<float> (-1.f, 1.f) (rng); }
+    float dice() { return roll (rng); }
     Controls live; Tune tune;
 };
 } // namespace tg

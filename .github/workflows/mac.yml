@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds Throng for Macs with an Apple chip, and lets it sing on one if GitHub has one free
+name: mac
+on:
+  push:
+    branches: [mac]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mac-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  metal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Turn the kernels into Metal
+        run: |
+          mkdir dxc && curl -sSfL https://github.com/microsoft/DirectXShaderCompiler/releases/download/v1.10.2611/linux_dxc_2026_11_25.x86_x64.tar.gz | tar xz -C dxc
+          chmod +x dxc/bin/dxc; export LD_LIBRARY_PATH=$PWD/dxc/lib; B=/home/linuxbrew/.linuxbrew/bin; $B/brew install -q spirv-cross; sh tools/mac/metal.sh dxc/bin/dxc $B/spirv-cross metal
+      - uses: actions/upload-artifact@v7
+        with: { name: metal, path: metal, retention-days: 14 }
+  # an Intel Mac can build it and is nearly always free
+  build:
+    needs: metal
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: metal, path: metal }
+      - name: Set up
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DTHRONG_METAL=$PWD/metal
+      - name: Build
+        run: |
+          cmake --build build --parallel 4 --target Throng_VST3 Throng_AU Throng_Standalone ThrongHost > build.log 2>&1 && R=0 || R=$?
+          grep -E "error|\*\*\*|Built target|warning. (unused|uninit)" build.log | head -60; exit $R
+      - name: Do Apple's own tools take the kernels?
+        run: |
+          for f in metal/*.metal; do awk -v b="part-$(basename $f .metal)-" '/^\/\/threads /{n++} {print > (b n ".metal")}' $f; done
+          for f in part-*.metal; do xcrun metal -std=metal3.0 -c "$f" -o /dev/null 2>&1 && echo "ok $f"; done
+      - name: Pack
+        run: |
+          O="out/Throng for Mac"; A=build/Throng_artefacts/Release; mkdir -p "$O"
+          cp -R $A/VST3/Throng.vst3 $A/AU/Throng.component $A/Standalone/Throng.app LICENSE LICENSES NOTICE.md tools/mac/install.sh "tools/mac/READ ME FIRST.txt" "$O/"
+          for x in "$O"/Throng.*; do codesign --force --deep --sign - "$x"; codesign --verify --deep --strict "$x" && echo "sealed $x"; lipo -archs "$x"/Contents/MacOS/Throng; done
+          cd out && ditto -c -k --keepParent "Throng for Mac" Throng-Mac.zip && ls -l
+      - uses: actions/upload-artifact@v7
+        with: { name: Throng-Mac, path: out/Throng-Mac.zip, if-no-files-found: error }
+      - uses: actions/upload-artifact@v7
+        with: { name: ThrongHost, path: build/ThrongHost_artefacts/Release/ThrongHost }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: build-log, path: build.log }
+  sing:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix: { os: [macos-15, macos-26] }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: ThrongHost, path: host }
+      - uses: actions/download-artifact@v8
+        with: { name: Throng-Mac, path: zip }
+      - name: Sing, and look
+        run: |
+          chmod +x host/ThrongHost; mkdir -p said; H=host/ThrongHost
+          { $H typed; $H state; for s in one-man choir sanctus; do time $H score said/$s.wav demos/$s.txt; done; $H shot said 0; } 2>&1 | tee said/said.txt
+      - name: Does Apple's own check like the Audio Unit?
+        if: always()
+        run: |
+          cd zip && ditto -x -k Throng-Mac.zip . && sh "Throng for Mac/install.sh" | tee ../said/install.txt; (auval -v aumu Thrg Thsf 2>&1 || true) | tee ../said/auval.txt | grep -E "PASS|FAIL|ERROR"
+          (./"Throng for Mac"/Throng.app/Contents/MacOS/Throng & P=$!; sleep 8; screencapture -x ../said/app.png; if kill $P; then echo "the program was still open after 8 s"; else echo "FAIL the program closed by itself"; fi) 2>&1 | tee ../said/app.txt
+      - name: And when things go wrong?
+        if: always()
+        run: mkdir -p wavs; for p in mishaps 'wavs wavs' after; do perl -e 'alarm 240; exec @ARGV' host/ThrongHost $p 2>&1 || echo "stopped"; done | tee said/mishaps.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: 'said-${{ matrix.os }}', path: said, retention-days: 14 }

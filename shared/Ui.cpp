@@ -2,8 +2,13 @@
 
 namespace tfui
 {
-juce::Font font (float size, bool bold) { return juce::Font (juce::FontOptions ("Bahnschrift", size, bold ? juce::Font::bold : juce::Font::plain)); }
-juce::Font title (float size) { return juce::Font (juce::FontOptions ("Bahnschrift", size, juce::Font::plain)).withExtraKerningFactor (0.22f); }
+#if JUCE_MAC
+static const char* const kFace = "Avenir Next";          // the closest a Mac has
+#else
+static const char* const kFace = "Bahnschrift";
+#endif
+juce::Font font (float size, bool bold) { return juce::Font (juce::FontOptions (kFace, size, bold ? juce::Font::bold : juce::Font::plain)); }
+juce::Font title (float size) { return juce::Font (juce::FontOptions (kFace, size, juce::Font::plain)).withExtraKerningFactor (0.22f); }
 
 Look::Look (const Palette& p) : pal (p)
 {
