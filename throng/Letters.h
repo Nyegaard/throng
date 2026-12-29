@@ -17,6 +17,7 @@ struct Syllable { char on[7] {}, off[4] {}; float x = -1, y = -1, lead = -1, qui
 #ifdef TG_TRIALS
     const Shape* trial = nullptr;          // other numbers for w, y, r, g, v and z, for a search
     const float* finish = nullptr;         // and for how a t, b, d or g ends a word
+    const float* start = nullptr;          // and for an s or a t before a vowel
 #endif
 };       // roll: how often the tongue strikes in an R, and s from one to the next. lead: s from the event to the vowel (below 0: as long as the consonants take). quick: below 1 they are over sooner. same: another note on the syllable before, whose last consonants have to wait. once: a letter that ends the last syllable and begins this one is said once
 
@@ -36,7 +37,7 @@ struct Doing
 struct Key { float first, second; }; using Keys = std::initializer_list<Key>;
 inline float along (float t, Keys k) { const auto* a = k.begin(); if (t <= a->first) return a->second; for (; a + 1 != k.end(); ++a) if (t < a[1].first) { float u = (t - a->first) / (a[1].first - a->first); u = u * u * (3 - 2 * u); return a->second + (a[1].second - a->second) * u; } return a->second; }
 
-inline float kPop = 1, kRest = 0.5f, kEdge = 3, kEdgeHim = 2, kHerR = 1, kLight = 0, kCh = 1;          // how loud a k lets go, and the breath after it. how sharp a t is, hers and his: 0 as an s, 1 nearer to singers, 2 and 3 softer still. her r: 0 as short as his, 1 a little longer, and slower after a rest. the k before a t or p: 0 never lets go, above 0 a small one. how loud a ch is: 0 as it first was, with a start like a can being opened
+inline float kPop = 1, kRest = 0.5f, kHerR = 1, kLight = 0, kCh = 1;          // how loud a k lets go, and the breath after it. her r: 0 as short as his, 1 a little longer, and slower after a rest. the k before a t or p: 0 never lets go, above 0 a small one. how loud a ch is: 0 as it first was, with a start like a can being opened
 constexpr char kShaped[] = "wjqgvz";
 inline Shape kShape[2][6] {
     { { .074f, .058f, -.014f, .086f, .984f, .599f, .947f, .816f, .613f, .097f, .868f, 1.312f, 'm', 'k' }, { .07f, .041f, -.014f, .062f, .054f, .11f, .647f, .362f, .158f, .096f, .854f, .176f, 'C', 'k' }, { .02f, .001f, -.021f, .024f, .744f, .524f, .443f, .023f, .959f, .096f, .737f, .392f, 'S', 'm' }, { .08f, .018f, -.018f, .065f, .413f, .395f, .151f, .964f, .045f, .153f, .834f, 2.084f, 'k', 'm' }, { .084f, .004f, -.067f, .022f, .9f, .822f, .277f, .593f, .806f, .457f, .87f, 3.995f, 'f', 'm' }, { .063f, .042f, -.006f, .058f, .214f, .479f, .186f, .636f, .396f, .192f, .86f, 3.003f, 's', 't' } },
@@ -73,20 +74,31 @@ inline float kTee[2][6] { { .055f, 1.825f, .474f, .014f, 7.324f, 2.625f }, { .07
 // a z and a v there: how closed, how far the folds are apart, the voice, the hiss, how long it stays and how long it takes to fade, s
 inline float kZee[2][2][6] { { { 1, .408f, .958f, 4.078f, .058f, .052f }, { .499f, .537f, .726f, 4.654f, .025f, .053f } }, { { 1, .075f, .962f, 2.652f, .045f, .046f }, { .95f, .012f, .468f, 2.802f, .013f, .099f } } };
 
+// an s before a vowel, his and hers, s from the vowel: the tongue leaves, and is gone; the breath is there, begins to fade, is gone; the voice comes back, and is there; how loud the hiss is
+inline float kEss[2][8] { { -.035f, .035f, -.115f, -.06f, -.005f, -.02f, .02f, 1 }, { -.0088f, .0505f, -.1431f, -.0302f, .0101f, -.0384f, .0241f, 1 } };
+// and a t: the tip lets go, and how long that takes; how loud, and the hiss after it; the narrow place behind it goes, and is gone; the folds, and when they have closed; the voice comes back, and is there; the hiss ends and begins, kHz
+inline float kTea[2][12] { { -.0636f, .0189f, 2, .5f, -.0586f, -.0138f, .2945f, -.0115f, -.0439f, .0118f, 5.95f, 3.76f }, { -.0492f, .0276f, .9f, .5f, -.0351f, .0161f, .2142f, .0265f, -.0462f, .018f, 9.417f, 2.963f } };
+
 // t: s from the vowel. cold: after a rest, so the mouth is ready before the breath comes
-inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const Shape* trial = nullptr)      // across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
+inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const Shape* trial = nullptr, const float* start = nullptr)      // across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
 {
     const auto shut = [&] (float from, float closed, float opens, float open) { to.mouth (mouthOf (c), along (t, { { cold ? from - 0.08f : from, 0 }, { cold ? closed - 0.08f : closed, 1 }, { opens, 1 }, { open, 0 } })); };
     if (c && std::strchr ("nNdrR", c) && t > -0.18f && t < 0) to.pops (mouthOf (c), 0);        // only what is meant to hiss does: without this the tap of his r had a click in it
     if (const int k = shaped (c); k >= 0) { form (trial != nullptr ? *trial : kShape[woman ? 1 : 0][k], t, cold, to); return; }
-    const bool after = last == 'k' || last == 'p'; const float edge = woman ? kEdge : kEdgeHim;
+    const bool after = last == 'k' || last == 'p';
     switch (c)
     {
         case 'w': case 'j': case 'q': glide (c, along (t, { { cold ? -0.2f : -0.13f, 0 }, { cold ? -0.16f : -0.065f, 1 }, { -0.045f, 1 }, { 0.05f, 0 } }), to); break;
         case 'h': to.apart = std::max (to.apart, along (t, { { -0.14f, 0 }, { -0.075f, 0.35f }, { -0.04f, 0.35f }, { 0.025f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.13f, cold ? 0.f : 1.f }, { -0.08f, 0.3f }, { -0.02f, 0.3f }, { 0.035f, 1 } })); break;
         case 'l': { const float slow = woman ? 0 : 0.045f; const float from = woman ? -0.13f : -0.155f, less = cold ? 0.08f : 0; to.mouth ('l', (woman ? 1 : 1 - 0.1f * std::clamp ((jaw - 0.6f) / 0.4f, 0.f, 1.f)) * along (t, { { from - less, 0 }, { -0.065f - slow - less, 1 }, { -0.015f, 1 }, { 0.02f, 0 } })); break; }
         case 'm': case 'n': case 'N': shut (-0.14f, -0.085f, -0.015f, 0.015f); to.velum = std::max (to.velum, along (t, { { cold ? -0.26f : -0.12f, 0 }, { cold ? -0.2f : -0.08f, 1 }, { -0.03f, 1 }, { 0.0f, 0 } })); break;
-        case 's': case 'S': case 'f': case 'C': case 'x': next && silent (next) ? shut (-0.19f, -0.12f, 0.f, 0.05f) : shut (-0.19f, -0.12f, -0.035f, 0.035f); to.apart = std::max (to.apart, along (t, { { -0.18f, 0 }, { -0.115f, 1 }, { -0.06f, 1 }, { -0.005f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.17f, cold ? 0.f : 1.f }, { -0.125f, 0 }, { -0.02f, 0 }, { 0.02f, 1 } })); break;
+        case 's': if (! (next && silent (next)))
+        {
+            const float* z = start != nullptr ? start : kEss[woman ? 1 : 0]; shut (-0.19f, -0.12f, z[0], z[1]); if (z[7] != 1) to.pops ('s', z[7]);
+            to.apart = std::max (to.apart, along (t, { { -0.18f, 0 }, { z[2], 1 }, { z[3], 1 }, { z[4], 0 } })); to.voice = std::min (to.voice, along (t, { { -0.17f, cold ? 0.f : 1.f }, { -0.125f, 0 }, { z[5], 0 }, { z[6], 1 } })); break;
+        }
+        [[fallthrough]];
+        case 'S': case 'f': case 'C': case 'x': next && silent (next) ? shut (-0.19f, -0.12f, 0.f, 0.05f) : shut (-0.19f, -0.12f, -0.035f, 0.035f); to.apart = std::max (to.apart, along (t, { { -0.18f, 0 }, { -0.115f, 1 }, { -0.06f, 1 }, { -0.005f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.17f, cold ? 0.f : 1.f }, { -0.125f, 0 }, { -0.02f, 0 }, { 0.02f, 1 } })); break;
         case 'z': case 'v': shut (-0.15f, -0.095f, -0.03f, 0.03f); to.apart = std::max (to.apart, along (t, { { -0.14f, 0 }, { -0.09f, 0.18f }, { -0.05f, 0.18f }, { 0, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.14f, 1 }, { -0.09f, 0.8f }, { -0.04f, 0.8f }, { 0.01f, 1 } })); break;
         // the mouth is shut for 60 to 80 ms, then lets go. The breath that follows is short after p, longer after k and longest after t, as in singers (68 ms until the voice is back after t, 23 after p)
         case 'p': { if (t > -0.17f && t < -0.058f) to.puff = 0; const bool soft = ! woman && ! cold; const float a = soft ? 0.3f : 0.5f; soft ? shut (-0.155f, -0.115f, -0.03f, 0.015f) : shut (-0.155f, -0.115f, -0.045f, -0.025f);       // his is slower and softer between vowels, or it is a k
@@ -97,10 +109,13 @@ inline void act (char c, char last, char next, float t, bool cold, bool woman, f
                 to.pops ('t', 0); const bool ch = next == 'S' && kCh > 0; const float later = ch ? 0.02f : 0; if (t > -0.13f) { if (ch) { to.pops (next, kCh * (woman ? 0.95f : 1.5f) * along (t, { { -0.118f, 0.15f }, { -0.093f, 1 }, { -0.065f, 0.8f }, { -0.045f, 0.3f } })); to.floor = woman ? 2600.f : 2200.f; to.top = woman ? 5000.f : 5500.f; } else to.pops (next, along (t, { { -0.122f, 1 }, { -0.114f, 2 }, { -0.104f, 2 }, { -0.092f, 1 } })); }
                 to.mouth ('t', along (t, { { cold ? -0.305f : -0.225f + later, 0 }, { cold ? -0.265f : -0.185f + later, 1 }, { -0.118f, 1 }, { -0.104f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.21f + later, cold ? 0.f : 1.f }, { -0.18f + later, 0 }, { -0.02f, 0 }, { 0.02f, 1 } })); break;
             }
-            if (t > -0.165f && t < 0) { to.top = along (edge, { { 0, 12000 }, { 1, woman ? 6500.f : 8000.f }, { 2, woman ? 6000.f : 6500.f }, { 3, 5500 } }); to.base = along (edge, { { 0, 5500 }, { 1, woman ? 3500.f : 4000.f }, { 2, 3000 }, { 3, 2600 } }); }          // real singers' t lies lower than an s, around 4.6 kHz. With all of hers it was 20 dB too sharp above 9 kHz
-            if (t < 0) { const float tee = along (edge, { { 0, 4 }, { 1, woman ? 2.f : 3.f }, { 2, woman ? 1.4f : 2.f }, { 3, woman ? 0.9f : 1.3f } }), a = along (t, { { -0.075f, 0 }, { -0.066f, tee }, { -0.054f, tee }, { -0.044f, 0.5f }, { -0.02f, 0.5f }, { 0, 1 } }); to.pops ('t', a); if (t > -0.1f) to.pops ('s', a); }
-            to.mouth ('t', along (t, { { cold ? -0.26f : after ? -0.165f : -0.18f, 0 }, { cold ? -0.22f : after ? -0.134f : -0.14f, 1 }, { -0.066f, 1 }, { -0.054f, 0 } })); to.mouth ('s', along (t, { { -0.10f, 0 }, { -0.08f, 1 }, { -0.045f, 1 }, { -0.018f, 0 } }));
-            to.apart = std::max (to.apart, along (t, { { -0.135f, 0 }, { -0.08f, 1 }, { -0.045f, 0.8f }, { 0.002f, 0 } })); to.voice = std::min (to.voice, along (t, { { -0.165f, cold ? 0.f : 1.f }, { -0.135f, 0 }, { -0.02f, 0 }, { 0.02f, 1 } })); break;
+            {
+                const float* z = start != nullptr ? start : kTea[woman ? 1 : 0];          // real singers' t lies lower than an s, around 4.6 kHz. With all of hers it was 20 dB too sharp above 9 kHz
+                if (t > -0.165f && t < 0) { to.top = 1000 * z[10]; to.base = 1000 * z[11]; }
+                if (t < 0) { const float a = along (t, { { z[0] - 0.009f, 0 }, { z[0], z[2] }, { z[0] + 0.012f, z[2] }, { z[0] + 0.022f, z[3] }, { -0.02f, z[3] }, { 0, 1 } }); to.pops ('t', a); if (t > z[0] - 0.034f) to.pops ('s', a); }
+                to.mouth ('t', along (t, { { cold ? -0.26f : after ? -0.165f : -0.18f, 0 }, { cold ? -0.22f : after ? -0.134f : -0.14f, 1 }, { z[0], 1 }, { z[0] + z[1], 0 } })); to.mouth ('s', along (t, { { z[0] - 0.034f, 0 }, { z[0] - 0.014f, 1 }, { z[4], 1 }, { z[5], 0 } }));
+                to.apart = std::max (to.apart, along (t, { { -0.135f, 0 }, { -0.08f, 1 }, { -0.045f, z[6] }, { z[7], 0 } })); to.voice = std::min (to.voice, along (t, { { -0.165f, cold ? 0.f : 1.f }, { -0.135f, 0 }, { z[8], 0 }, { z[9], 1 } })); break;
+            }
         case 'k':
             if (next && std::strchr ("tp", next) && kLight > 0)          // a small k that the t cuts short
             {

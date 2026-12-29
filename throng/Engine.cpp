@@ -5,7 +5,7 @@
 #include <cstring>
 
 #ifdef TG_TRIALS
-  #define TG_TRIAL(word) , word.trial
+  #define TG_TRIAL(word) , word.trial, word.start
   #define TG_FINISH(word) , word.finish
 #else
   #define TG_TRIAL(word)
