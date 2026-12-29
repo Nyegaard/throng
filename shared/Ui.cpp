@@ -214,6 +214,7 @@ Frame::Frame (fam::Base& p, const Palette& c, const juce::String& n, const juce:
     addAndMakeVisible (canvas); addAndMakeVisible (strip); addAndMakeVisible (presetBox); addAndMakeVisible (before); addAndMakeVisible (after); addAndMakeVisible (about); addAndMakeVisible (nameplate);
     nameplate.setText (n, juce::dontSendNotification); nameplate.setInterceptsMouseClicks (false, false); nameplate.setColour (juce::Label::textColourId, c.text);
     presets = std::make_unique<fam::PresetMenu> (p, presetBox, *this, n, ext, p.userPresetName, fam::PresetMenu::Look { c.ink, c.sill, c.text, c.muted, c.warm });
+    presets->keepSong = [&p] { return p.keepSong(); };
     presetBox.setTooltip ("Presets. Your own can be saved here too");
     before.onClick = [this] { presets->step (-1); }; after.onClick = [this] { presets->step (1); };
     before.setTooltip ("The preset before this one"); after.setTooltip ("The next preset");

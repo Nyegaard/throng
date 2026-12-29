@@ -43,6 +43,8 @@ straight into your song, and ends up in `Documents\Throng`.
 
 - **Consonants are new.** The letter begins when you press the key and the vowel follows about a sixth of a second later, as with real singers.
   Play or place the notes a little early. Weakest: letters right after a rest, his p before "oo", and her "eh", which can sound like "ah".
+- **Sing ahead** is for a song that is written down. The consonants then begin before the beat and every vowel lands on it, as in a real choir. It
+  costs 0.32 seconds of delay, which your music program makes up for. Switch it off to play by hand.
 - **How much of the card it takes** (RTX 4070): about 40 % for sixteen singers on vowels, about 60 % for *Sanctus* and *Miserere*. If two
   of them stutter, save one as a WAV. An M4 Pro needed about 30 % and 45 % for the same in a timing test.
 - It answers 16 ms late (21 ms on a Mac), and tells your music program so that it can line things up.

@@ -72,12 +72,52 @@ bool Engine::prepare (double rate, int longestBlock)
     for (auto& m : half) m.assign (kChunk, 0.f);
     for (auto& l : lanes) { l.mix.assign ((size_t) (steps + 2 * h), 0.f); l.heard.clear(); l.soft = {}; }
     for (auto& u : up) u.prepare (kChunk);
+    beforehand = std::min (kMostAhead - 1, (int) std::ceil (kAhead * sr / kChunk)); blank = true; plan = {}; down.fill (false); again.fill (false); turnOf.fill (0);
     rng.seed (11); soft = {}; now = 0; count = 0; bendNow = bendBy; sounding = 0; return true;
 }
 
-void Engine::note (int offset, int key, float velocity) { if (events.size() < 500) events.push_back ({ (now + offset) / (halved ? 2 : 1), key, velocity }); }
-void Engine::allOff() { events.clear(); for (auto& v : voices) v.held = false; }
-void Engine::silence() { events.clear(); for (auto& v : voices) { v.held = false; if (v.on) { v.let = 99; v.began = true; v.loud = std::min (v.loud, 0.02f); } } }
+void Engine::note (int offset, int key, float velocity) { put ({ (now + offset) / (halved ? 2 : 1), key, velocity }); }
+void Engine::say (int offset, int key, float velocity, const Syllable& s) { put ({ (now + offset) / (halved ? 2 : 1), key, velocity, -1, 0, true, s }); }
+void Engine::allOff() { events.clear(); down.fill (false); again.fill (false); plan.any = false; for (auto& v : voices) v.held = false; }
+
+void Engine::ahead (bool yes) { if (yes == planned) return; allOff(); planned = yes; blank = true; }
+
+// in order of time, and whoever lets go does so before anybody begins
+void Engine::place (const Event& e) { events.insert (std::find_if (events.begin(), events.end(), [&] (const Event& o) { return o.at > e.at || (o.at == e.at && o.velocity > 0 && e.velocity <= 0); }), e); }
+
+void Engine::put (Event e)
+{
+    if (events.size() >= 500 || e.key < 0 || e.key > 127) return;
+    if (! planned) { events.push_back (e); return; }
+    const auto s = [this] (float secs) { return (int64_t) (secs * sr); }; const int64_t when = e.at, late = (int64_t) beforehand * kChunk; const auto key = (size_t) e.key;
+    if (e.velocity <= 0)
+    {
+        // Fingers overlap, and some programs send the new note before the end of the old one. If the next syllable has been struck a moment ago, this one ends where that begins
+        const bool older = turnOf[key] != plan.turn && when - plan.struck < s (0.1f); if (! down[key]) return;
+        if (std::exchange (again[key], false) && when - plan.struck < s (0.1f)) return;          // the end of the note before on the same key, which has been let go already
+        down[key] = false; plan.let = when; e.at = older ? std::max (when, plan.start) : when + late; place (e); return;
+    }
+    const auto& c = live; const float loose = c.spread * 0.03f;
+    if (! plan.any || when - plan.struck > s (0.07f))          // keys that go down together are one syllable
+    {
+        bool holding = plan.any && when - plan.let < s (0.1f); for (const bool d : down) holding = holding || d;
+        const bool carries = holding && plan.any && plan.words && e.words; float lead = e.words ? needs (e.word, c, true) : plain (c, false); if (carries) lead = std::max (lead, leads (joined (plan.word, e.word))); else if (holding && ! e.words) lead = std::max (lead, plain (c, true));
+        const int64_t vowel = when + late; float room = std::min (lead + loose, (float) (late / sr)); if (plan.any) room = std::min (room, 0.65f * (float) ((double) (vowel - plan.vowel) / sr));          // in a hurry the consonants share the time with the vowel before them
+        plan.any = true; plan.words = e.words; plan.word = e.word; plan.room = room; plan.start = vowel - s (room); ++plan.turn;
+        for (auto& o : events) if (o.velocity <= 0 && o.at > plan.start) o.at = plan.start;           // nobody holds a vowel and says the next consonant
+    }
+    if (down[key]) { again[key] = true; place ({ plan.start, e.key, 0.f }); }
+    plan.struck = when; plan.vowel = when + late; turnOf[key] = plan.turn; down[key] = true; e.room = plan.room; e.at = plan.vowel - s (plan.room); place (e);
+}
+
+// once for every chunk: the knobs as they were when the notes of this moment were struck
+void Engine::remember()
+{
+    if (! planned) { kept.c = live; kept.bend = bendBy; return; }
+    if (std::exchange (blank, false)) past.fill ({ live, bendBy });
+    const auto n = stream->turns(); past[(size_t) (n % kMostAhead)] = { live, bendBy }; kept = past[(size_t) ((n + kMostAhead - beforehand) % kMostAhead)];
+}
+void Engine::silence() { events.clear(); down.fill (false); again.fill (false); plan.any = false; for (auto& v : voices) { v.held = false; if (v.on) { v.let = 99; v.began = true; v.loud = std::min (v.loud, 0.02f); } } }
 
 void Engine::process (float* const* out, int n, bool offline, const Controls& c)
 {
@@ -87,6 +127,7 @@ void Engine::process (float* const* out, int n, bool offline, const Controls& c)
 
 bool Engine::resting (const float* const*)
 {
+    remember();
     if (! lanes.empty()) return false;
     if (! events.empty()) return false;
     for (auto& v : voices) if (v.on) return false;
@@ -113,13 +154,15 @@ static float swing (uint32_t seed, int which) { uint32_t h = seed * 2654435761u 
 // from the first movement to the vowel
 float Engine::leads (const Syllable& s) { float t = 0; const int n = (int) std::strlen (s.on); for (int k = 0; k + 1 < n; ++k) t += before (s.on[k], s.on[k + 1]); return s.lead >= 0 ? s.lead : (n ? tg::leads (s.on[0], s.on[1], (s.roll - 1) * s.every) + t : 0.06f) * s.quick; }
 
-void Engine::begin (int key, float velocity, float late, int only, float fine, const Syllable* word)
+void Engine::begin (int key, float velocity, float late, int only, float fine, const Syllable* word, float room)
 {
-    const auto speak = [&] (Voice& v, bool cold, const Controls& c1) { if (! word && ! v.talks) return; const Syllable now1 = ! word ? Syllable {} : cold || ! v.talks ? *word : joined (v.word, *word); const float ahead = word ? leads (now1) : 0; v.opener = ! v.talks; if (! v.talks) { v.atX = v.x; v.atY = v.y; } v.talks = true; v.cold = cold; v.fromX = v.atX; v.fromY = v.atY; v.word = now1; v.word.every *= 1 - 0.15f * (float) (v.seed >> 7 & 255) / 255;          // nobody rolls quite as fast as the next. Never slower, or the first strike would come before the key
+    // With time to spare: whoever needs less of it begins later, and whoever needs more says it faster, so that every vowel is there at once
+    const auto fit = [&] (Voice& v, float needs) { if (room < 0) return 1.f; const float loose = (only < 0 ? kept.c : lanes[(size_t) only].c).spread * 0.03f, have = std::max (0.02f, room - loose); v.wait += std::max (0.f, room - loose - needs); return needs > have ? have / needs : 1.f; };
+    const auto speak = [&] (Voice& v, bool cold, const Controls& c1) { if (! word && ! v.talks) return; const Syllable now1 = ! word ? Syllable {} : cold || ! v.talks ? *word : joined (v.word, *word); float ahead = ! word ? 0.f : room < 0 ? leads (now1) : needs (now1, c1, cold); const float quick = word ? fit (v, ahead) : 1.f; ahead *= quick; v.opener = ! v.talks; if (! v.talks) { v.atX = v.x; v.atY = v.y; } v.talks = true; v.cold = cold; v.fromX = v.atX; v.fromY = v.atY; v.word = now1; v.word.quick *= quick; v.word.every *= 1 - 0.15f * (float) (v.seed >> 7 & 255) / 255;          // nobody rolls quite as fast as the next. Never slower, or the first strike would come before the key
         v.atX = v.word.x < 0 ? c1.across : v.word.x; v.atY = v.word.y < 0 ? c1.open : v.word.y; if (cold) { v.fromX = v.atX; v.fromY = v.atY; } v.tick = -ahead; v.ahead = ahead; v.tock = 0; v.since = -ahead; };
-    const auto& c = only < 0 ? live : lanes[(size_t) only].c; const auto& t = only < 0 ? tune : lanes[(size_t) only].t; auto& luck = only < 0 ? rng : lanes[(size_t) only].rng; const auto dice = [&] { return roll (luck); }; const auto mine = [&] (int k) { return only < 0 || k % kLanes == only; }; const int want = std::clamp (c.people, 1, kMost); int found = 0; const auto sing = [&] (Voice& v) { v.key = key; v.velocity = velocity; v.held = true; v.began = v.over = false; v.order = ++count; v.wait = late + c.spread * 0.03f * (1 + dice()); };
+    const auto& c = only < 0 ? kept.c : lanes[(size_t) only].c; const auto& t = only < 0 ? tune : lanes[(size_t) only].t; auto& luck = only < 0 ? rng : lanes[(size_t) only].rng; const auto dice = [&] { return roll (luck); }; const auto mine = [&] (int k) { return only < 0 || k % kLanes == only; }; const int want = std::clamp (c.people, 1, kMost); int found = 0; const auto sing = [&] (Voice& v) { v.key = key; v.velocity = velocity; v.held = true; v.began = v.over = false; v.order = ++count; v.wait = late + c.spread * 0.03f * (1 + dice()); };
     // whoever has just let go of another note slides over to this one, in the same breath
-    if (c.glide > 0.005f) for (auto& v : voices) if (found < want && mine ((int) (&v - voices.data())) && v.on && ! v.held && v.let < 0.12f && std::abs (v.to - key) < 13 && ! (v.talks && v.word.off[0] && v.tock > 0.012f)) { v.from = v.from + (v.to - v.from) * gone (v, c, t); v.to = (float) key + fine; v.slid = 0; sing (v); v.since = 0; ++found; v.steerFor = 0; if (v.talks || word) { speak (v, false, c); v.slid = std::min (0.f, 0.07f - v.ahead); }
+    if (c.glide > 0.005f) for (auto& v : voices) if (found < want && mine ((int) (&v - voices.data())) && v.on && ! v.held && v.let < 0.12f && std::abs (v.to - key) < 13 && ! (v.talks && v.word.off[0] && v.tock > 0.012f)) { v.from = v.from + (v.to - v.from) * gone (v, c, t); v.to = (float) key + fine; v.slid = 0; sing (v); v.since = 0; ++found; v.steerFor = 0; if (v.talks || word) { speak (v, false, c); v.slid = std::min (0.f, 0.07f - v.ahead); } if (! word) fit (v, plain (c, true));
         if (t.meets > 0 && std::abs (v.to - v.from) > 0.3f)
         {
             // singers' vibrato goes on through a step and is at its height towards the new note just after they get there (240 steps in VocalSet).
@@ -136,7 +179,7 @@ void Engine::begin (int key, float velocity, float late, int only, float fine, c
         auto& v = voices[(size_t) best]; const float d = c.spread; v = {}; v.on = v.fresh = true; v.dip = t.under; v.seed = (uint32_t) luck(); v.body = c.body == 0 ? (key + (found % 3 == 1 ? 2 : 0) < 59 ? 0 : 1) : std::min (c.body - 1, (int) people.size() - 1);
         v.size = (v.body % 2 == 0 ? t.sizeHim * std::clamp (1.f - t.smallHim * (key - 48), 0.88f, 1.16f) : t.sizeHer * std::clamp (1.f - t.smallHer * (key - 67), 0.86f, 1.08f)) * (1 + d * 0.1f * dice());
         v.off = d * 13 * dice(); v.pan = found == 0 && want == 1 ? 0.f : (want > 1 ? (float) (found * 2 + 1 - want) / want * (count & 1 ? 1.f : -1.f) : 0) + 0.25f * dice(); v.dx = d * 0.22f * dice(); v.dy = d * 0.16f * dice(); v.shake = 1 + d * 0.8f * dice(); v.eager = d * 0.12f * dice(); v.wob = 0.5f + 0.5f * dice(); if (found == 0) lead = v.wob; else if (t.evenly > 0) { const float to = lead + ((float) found + 0.3f * (v.wob - 0.5f)) / (float) want, off = to - v.wob; v.wob += t.evenly * (off - std::round (off)); v.wob -= std::floor (v.wob); } for (auto& x : v.drift) x = kPi * dice();
-        v.to = (float) key + fine; v.from = v.to - 0.35f * d * std::abs (dice()); v.x = v.x1 = c.across; v.y = v.y1 = c.open; sing (v); if (word) { speak (v, true, c); v.x = v.x1 = v.atX; v.y = v.y1 = v.atY; }
+        v.to = (float) key + fine; v.from = v.to - 0.35f * d * std::abs (dice()); v.x = v.x1 = c.across; v.y = v.y1 = c.open; sing (v); if (word) { speak (v, true, c); v.x = v.x1 = v.atX; v.y = v.y1 = v.atY; } else fit (v, plain (c, false));
     }
 }
 
@@ -147,14 +190,14 @@ void Engine::fill (int slot, const float* const*)
     for (size_t i = 0; i < events.size();)
     {
         const auto e = events[i]; if (e.at >= end) { ++i; continue; }
-        if (e.velocity > 0) begin (e.key, e.velocity, (float) (std::max<int64_t> (0, e.at - (end - kChunk)) / sr), e.only, e.fine, e.words && speaks() ? &e.word : nullptr); else for (int k = 0; k < kMost; ++k) if (voices[(size_t) k].key == e.key && (e.only < 0 || k % kLanes == e.only)) voices[(size_t) k].held = false;
+        if (e.velocity > 0) begin (e.key, e.velocity, (float) (std::max<int64_t> (0, e.at - (end - kChunk)) / sr), e.only, e.fine, e.words && speaks() ? &e.word : nullptr, e.room); else for (int k = 0; k < kMost; ++k) if (voices[(size_t) k].key == e.key && (e.only < 0 || k % kLanes == e.only)) voices[(size_t) k].held = false;
         events.erase (events.begin() + (long) i);
     }
-    bendNow += (bendBy - bendNow) * 0.4f;
+    bendNow += (kept.bend - bendNow) * 0.4f;
     auto* who = reinterpret_cast<Singer*> (to + kWho); auto& note1 = sent[(size_t) slot]; note1.n = 0; const auto toward = [len] (float s) { return 1 - std::exp (-len / std::max (0.001f, s)); }; int crowd = 0; for (const auto& v : voices) crowd += v.on && v.held;
     for (int k = 0; k < kMost; ++k)
     {
-        const Lane* own = lanes.empty() || k >= 2 * kLanes ? nullptr : &lanes[(size_t) (k % kLanes)]; const auto& c = own ? own->c : live; const auto& t = own ? own->t : tune; auto& v = voices[(size_t) k]; auto& w = seen[(size_t) k]; if (! v.on) { w.on = false; w.key = -1; w.loud = 0; continue; }
+        const Lane* own = lanes.empty() || k >= 2 * kLanes ? nullptr : &lanes[(size_t) (k % kLanes)]; const auto& c = own ? own->c : kept.c; const auto& t = own ? own->t : tune; auto& v = voices[(size_t) k]; auto& w = seen[(size_t) k]; if (! v.on) { w.on = false; w.key = -1; w.loud = 0; continue; }
         const auto& p = people[(size_t) v.body]; auto& q = v.talks ? talk[(size_t) talkers++] : who[note1.n - talkers]; const bool woman = v.body % 2 == 1; v.age += len; const bool go = v.wait < len; const float start = go ? std::clamp (v.wait / len, 0.f, 0.99f) : 0.f; v.wait = go ? 0.f : v.wait - len; if (go) { v.since += len; v.sings += len; v.slid += len; if (v.talks) { v.tick += len; v.tock = v.held ? 0 : v.tock + len; } v.began = v.began || v.since > 0.08f; }
         // what the mouth is doing for the words
         Doing does; float mx = c.across, my = c.open; bool breath1 = true, ends = false, hissing = false;
@@ -237,7 +280,7 @@ void Engine::finish (int slot, float* const* out)
         const auto j = (size_t) k; const float* from = lanes.empty() ? warm (x + (size_t) s.slot[j] * kLongest, s.slot[j], s.body[j], s.fresh[j], tune) : x + (size_t) s.slot[j] * kLongest; float *l = mix[0].data() + 2 * h, *r = mix[1].data() + 2 * h; const float dl = (s.l1[j] - s.l0[j]) / steps, dr = (s.r1[j] - s.r0[j]) / steps, l0 = s.l0[j], r0 = s.r0[j];
         for (int i = 0; i < steps; ++i) { l[i] += from[i] * (l0 + dl * (float) i); r[i] += from[i] * (r0 + dr * (float) i); }
     }
-    const float dull = 1 - std::exp (-2 * kPi * tune.dullAt / (float) sr), top0 = topNow; topNow = tune.dullTo - 0.18f * std::clamp (live.twang, 0.f, 1.f);
+    const float dull = 1 - std::exp (-2 * kPi * tune.dullAt / (float) sr), top0 = topNow; topNow = tune.dullTo - 0.18f * std::clamp (kept.c.twang, 0.f, 1.f);
     for (size_t c = 0; c < 2; ++c)
     {
         float* to = halved ? half[c].data() : out[c];

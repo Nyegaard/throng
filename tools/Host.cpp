@@ -6,7 +6,7 @@
 //   <Name>Host score <out.wav> <score.txt>    plays a small score, knobs turning included (the listening page is made of these, see demos/)
 //   <Name>Host drag <folder> <preset> <strokes ...>    a pretend mouse, and pictures of what it did
 //   <Name>Host mishaps                 stops, broken input, a crashed graphics driver, windows opened and closed at bad moments
-//   <Name>Host wavs <folder> [preset]  the WAV files an instrument makes, read back and compared with what was played
+//   <Name>Host wavs <folder> [preset] [switch]  the WAV files an instrument makes, read back and compared with what was played
 //   <Name>Host state                   saved projects come back the same, odd block sizes and rates work
 #include PLUGIN_HEADER
 #include "Music.h"
@@ -195,12 +195,13 @@ int main (int argc, char** argv)
     }
     if (part == "score" && argc > 3)
     {
+        static const double rate = std::getenv ("RATE") != nullptr ? atof (std::getenv ("RATE")) : 48000;          // the file always says 48000
         // One thing a line, times in seconds:  secs 20 | preset 3 | set id value | slide t0 t1 id from to | note t len key vel | wheel t -1..1
         // phrase n [from] [until] [bpm]  |  tempo bpm  |  file path (for what takes a sound)  |  cc t number 0..1  |  voice gain path (a sound file, 48 kHz, at the input)
         const auto here = juce::File::getCurrentWorkingDirectory(); juce::StringArray lines; here.getChildFile (argv[3]).readLines (lines);
         struct Note { double on, off; int key; float vel; }; struct Slide { double a, b; juce::String id; float from, to; }; struct Wheel { double at; float v; int cc = -1; }; tool::Sound sung;
         std::vector<Note> notes; std::vector<Slide> slides; std::vector<Wheel> wheels; double secs = 20; Proc p; p.setNonRealtime (true);
-        struct Song : juce::AudioPlayHead { double bpm = 0; int64_t at = 0; juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setIsPlaying (true); i.setTimeInSamples (at); i.setPpqPosition ((double) at / 48000 * bpm / 60); return i; } } song;
+        struct Song : juce::AudioPlayHead { double bpm = 0; int64_t at = 0; juce::Optional<PositionInfo> getPosition() const override { PositionInfo i; i.setBpm (bpm); i.setIsPlaying (true); i.setTimeInSamples (at); i.setPpqPosition ((double) at / rate * bpm / 60); return i; } } song;
         for (const auto& line : lines)
         {
             const auto w = juce::StringArray::fromTokens (line, " ", "\""); if (w.isEmpty() || w[0].isEmpty() || w[0].startsWith ("#")) continue;
@@ -223,13 +224,13 @@ int main (int argc, char** argv)
             else { std::printf ("what is \"%s\"?\n", line.toRawUTF8()); return 1; }
         }
         for (auto& x : slides) if (x.a <= 0) p.set (x.id.toRawUTF8(), x.from);
-        if (sung.size() > 0) { p.enableAllBuses(); p.setRateAndBufferSizeDetails (48000, 256); } else p.setPlayConfigDetails (PLUGIN_SYNTH ? 0 : 2, 2, 48000, 256); p.prepareToPlay (48000, 256);
-        const size_t late = (size_t) p.getLatencySamples(), total = (size_t) (secs * 48000); tool::Sound out; out.resize (total + late); juce::AudioBuffer<float> b (2, 256);
+        if (sung.size() > 0) { p.enableAllBuses(); p.setRateAndBufferSizeDetails (rate, 256); } else p.setPlayConfigDetails (PLUGIN_SYNTH ? 0 : 2, 2, rate, 256); p.prepareToPlay (rate, 256);
+        const size_t late = (size_t) p.getLatencySamples(), total = (size_t) (secs * rate); tool::Sound out; out.resize (total + late); juce::AudioBuffer<float> b (2, 256);
         for (size_t i = 0; i + 256 <= out.size(); i += 256)
         {
-            const double t = (double) i / 48000, to = (double) (i + 256) / 48000; juce::MidiBuffer m; song.at = (int64_t) i;
+            const double t = (double) i / rate, to = (double) (i + 256) / rate; juce::MidiBuffer m; song.at = (int64_t) i;
             for (auto& x : slides) if (to > x.a && t < x.b + 0.02) p.set (x.id.toRawUTF8(), x.from + (x.to - x.from) * (float) juce::jlimit (0.0, 1.0, (t - x.a) / std::max (1e-6, x.b - x.a)));
-            auto at = [&] (double when) { return juce::jlimit (0, 255, (int) ((when - t) * 48000)); };
+            auto at = [&] (double when) { return juce::jlimit (0, 255, (int) ((when - t) * rate)); };
             for (auto& x : notes) if (x.off >= t && x.off < to) m.addEvent (juce::MidiMessage::noteOff (1, x.key), at (x.off));
             for (auto& x : wheels) if (x.at >= t && x.at < to) m.addEvent (x.cc >= 0 ? juce::MidiMessage::controllerEvent (1, x.cc, juce::jlimit (0, 127, juce::roundToInt (127 * x.v))) : juce::MidiMessage::pitchWheel (1, juce::jlimit (0, 16383, (int) (8192 + 8191 * x.v))), at (x.at));
             for (auto& x : notes) if (x.on >= t && x.on < to) m.addEvent (juce::MidiMessage::noteOn (1, x.key, x.vel), at (x.on));
@@ -507,7 +508,7 @@ int main (int argc, char** argv)
                 for (double rate : { 48000.0, 44100.0 })
                 {
                     // two takes with a silence between them: the second must come out, sample for sample
-                    P p; p.wavs.elsewhere = dir; p.setCurrentProgram (preset); p.set ("ring", 1); p.set ("hall", 0); p.set ("valley", 0); p.set ("release", 0.1f); p.setPlayConfigDetails (0, 2, rate, 512); p.prepareToPlay (rate, 512);
+                    P p; p.wavs.elsewhere = dir; p.setCurrentProgram (preset); p.set ("ring", 1); p.set ("hall", 0); p.set ("valley", 0); p.set ("release", 0.1f); if (argc > 4) p.set (argv[4], 1); p.setPlayConfigDetails (0, 2, rate, 512); p.prepareToPlay (rate, 512);
                     juce::AudioBuffer<float> b (2, 512); std::vector<float> all; const int64_t strokes[2] { 700, (int64_t) (rate * 9) + 100 };
                     for (int64_t at = 0; at < (int64_t) (rate * 11); at += 512)
                     {
@@ -516,12 +517,12 @@ int main (int argc, char** argv)
                         if (at / 512 == 40) p.prepareToPlay (rate, 512);          // as a host does when somebody presses play
                     }
                     say (p.wavs.begin (E::Take, 0), "a take of " + juce::String (p.wavs.seconds (E::Take), 2) + " s, the whole minute " + juce::String (p.wavs.seconds (E::Minute), 2)); wait (p);
-                    const auto g = load (p.wavs.latest()); const auto from = (size_t) (strokes[1] + p.getLatencySamples()); double off = 0, loud = 0; const size_t sure = g.s.size() > 3000 ? g.s.size() - 3000 : 0;
+                    const auto g = load (p.wavs.latest()); auto from = (size_t) (strokes[1] + p.getLatencySamples()); if (const int before = p.pickup(); before > 0) { from -= (size_t) before; while (from < all.size() && std::abs (all[from]) <= 1e-4f && std::abs (all[from] - g.s.l[0]) > 1e-7f) ++from; } double off = 0, loud = 0; const size_t sure = g.s.size() > 3000 ? g.s.size() - 3000 : 0;
                     for (size_t i = 0; i < sure; ++i) { off = std::max (off, (double) std::abs (g.s.l[i] - all[from + i])); loud = std::max (loud, (double) std::abs (g.s.l[i])); }
                     say (sure > 0 && off < 2e-7 && loud > 0.02 && juce::exactlyEqual (g.rate, rate) && g.bits == 24, p.wavs.latest().getFileName() + ": off by " + juce::String (off, 9) + ", peak " + juce::String (loud, 2) + ", " + juce::String (g.bits) + " bits at " + juce::String (g.rate, 0));
                 }
                 {
-                    P p; p.wavs.elsewhere = dir; p.setCurrentProgram (preset); p.setPlayConfigDetails (0, 2, 48000, 512); p.prepareToPlay (48000, 512); const int phrases = (int) p.player.phrases.size();
+                    P p; p.wavs.elsewhere = dir; p.setCurrentProgram (preset); if (argc > 4) p.set (argv[4], 1); p.setPlayConfigDetails (0, 2, 48000, 512); p.prepareToPlay (48000, 512); const int phrases = (int) p.player.phrases.size();
                     p.wavs.begin (E::Take, 0); wait (p); say (p.wavs.trouble().isNotEmpty() && p.wavs.latest() == juce::File(), "nothing played: " + p.wavs.trouble());
                     for (int which : { 0, phrases / 2 })
                     {

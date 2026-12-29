@@ -27,6 +27,7 @@ https://github.com/Nyegaard/throng/issues
 
 If the sound stutters: fewer Singers, Consonants off, or a larger buffer in your music program.
 With Consonants on, the vowel comes about a sixth of a second after the key, so play a little early.
+Or switch on Sing ahead, next to Play, when the song is written down: then every vowel is on time.
 
 To remove it, delete Throng.vst3 and Throng.component from Library/Audio/Plug-Ins in your home folder.
 

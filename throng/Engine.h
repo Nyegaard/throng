@@ -32,6 +32,7 @@ struct Controls
     float attack = 0.06f, release = 0.1f, glide = 0.11f;
     float wander = 0.2f;                // the mouths move a little by themselves
     float width = 0.7f, level = 1;
+    float hall = 0, loud = 1;           // not the engine's business: the plugin gets them back when the sound they belong to comes out (sung)
 };
 
 struct Singer                           // throat.hlsli has the same
@@ -49,8 +50,14 @@ public:
     ~Engine() override { if (line) line->drain(); }
     bool prepare (double sampleRate, int longestBlock);
     void note (int offset, int key, float velocity);       // velocity 0: let go
-    void say (int offset, int key, float velocity, const Syllable& s) { events.push_back ({ now + offset, key, velocity, -1, 0, true, s }); }        // the same with words. The vowel comes after the consonants: leads (s) seconds later
+    void say (int offset, int key, float velocity, const Syllable& s);        // the same with words. The vowel comes after the consonants: leads (s) seconds later
     static float leads (const Syllable&);
+
+    // Singing ahead: every key is answered 0.32 s later than it could be, and that is known beforehand. So the consonants begin early enough for the vowel to be there
+    // on time, and whoever sang the note before stops for them. The host makes up for the 0.32 s. The knobs wait as long as the notes do
+    void ahead (bool yes);
+    int early() const { return beforehand * kChunk * (halved ? 2 : 1); }      // samples of the host
+    const Controls& sung() const { return kept.c; }                           // what the sound that is being made now was asked for
     bool speaks() const { return ! people.empty() && people[0].speaks; }
     void allOff();
     void silence();
@@ -85,8 +92,13 @@ private:
     bool resting (const float* const* in) override;
     void letGo();
     bool carry();
-    void begin (int key, float velocity, float late, int only, float fine, const Syllable* word);        // late: s into the chunk
-    struct Event { int64_t at; int key; float velocity; int only = -1; float fine = 0; bool words = false; Syllable word {}; };
+    void begin (int key, float velocity, float late, int only, float fine, const Syllable* word, float room);        // late: s into the chunk. room: s from there to the vowel, if somebody has worked it out
+    struct Event { int64_t at; int key; float velocity; int only = -1; float fine = 0; bool words = false; Syllable word {}; float room = -1; };
+    void put (Event);                                            // at: when the key moved
+    void place (const Event&);
+    void remember();
+    static float plain (const Controls& c, bool slides) { return std::min (0.2f, slides && c.glide > 0.005f ? 0.5f * c.glide : 0.02f + 1.4f * c.attack); }       // a vowel by itself: half way to its note, or to half its strength, on the beat
+    static float needs (const Syllable& s, const Controls& c, bool cold) { return cold && ! s.on[0] ? std::max (leads (s), plain (c, false)) : leads (s); }
     struct Voice
     {
         bool on = false, held = false, fresh = false, began = false, over = false; int key = -1, body = 0, order = 0; uint32_t seed = 1; float velocity = 0.7f;
@@ -115,5 +127,11 @@ private:
     std::minstd_rand rng { 11 };
     float dice() { return roll (rng); }
     Controls live; Tune tune;
+    // singing ahead
+    static constexpr float kAhead = 0.32f; static constexpr int kMostAhead = 128;                 // s; chunks
+    struct Then { Controls c; float bend = 0; }; Then kept; std::array<Then, kMostAhead> past; bool blank = true;       // the knobs, chunk by chunk
+    struct Plan { bool any = false, words = false; int64_t struck = 0, let = 0, start = 0, vowel = 0; float room = 0; int turn = 0; Syllable word {}; } plan;      // the syllable struck last: its last key, the last key let go, when its consonants begin, its last vowel
+    std::array<int, 128> turnOf {}; std::array<bool, 128> down {}, again {};                    // which syllable a key belongs to; and whether it was struck again before it was let go
+    int beforehand = 60; bool planned = false;
 };
 } // namespace tg

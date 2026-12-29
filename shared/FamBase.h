@@ -19,6 +19,7 @@ struct Def
     int kind = Pct;
     juce::StringArray choices {};
     std::optional<float> before {};    // what a song saved before this knob existed gets, if that isn't the default
+    bool song = false;                 // belongs to the song and not to the sound: a preset leaves it alone
 };
 
 // the steps from ms to s and so on lie where the rounding does, or a value a hair under 1 s would read 1000 ms
@@ -90,6 +91,9 @@ public:
     void set (const char* id, float v) { if (auto* prm = apvts.getParameter (id)) prm->setValueNotifyingHost (prm->convertTo0to1 (v)); }
     const char* presetAbout() const { return presetList.empty() ? "" : presetList[(size_t) juce::jlimit (0, (int) presetList.size() - 1, program)].about; }
 
+    bool ofTheSong (const juce::String& id) const { for (const auto& d : defs) if (d.song && id == d.id) return true; return false; }
+    std::function<void()> keepSong() { std::vector<std::pair<const char*, float>> had; for (size_t k = 0; k < defs.size(); ++k) if (defs[k].song) had.push_back ({ defs[k].id, value ((int) k) }); return [this, had] { for (const auto& [id, v] : had) set (id, v); }; }
+    virtual int pickup() const { return 0; }                 // samples: how long before its note a sound can begin
     virtual juce::String ailing() const { return {}; }       // what kept it from playing everything since it was prepared, if anything did
 
     const juce::String getName() const override { return name; }
@@ -108,7 +112,7 @@ public:
         program = i;
         // every knob back to its default first, so a preset sounds the same whatever was loaded before it
         for (auto* prm : getParameters())
-            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm)) rp->setValueNotifyingHost (rp->getDefaultValue());
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm); rp != nullptr && ! ofTheSong (rp->paramID)) rp->setValueNotifyingHost (rp->getDefaultValue());
         for (const auto& [id, v] : presetList[(size_t) i].values) set (id, (float) v);
     }
 

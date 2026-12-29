@@ -24,6 +24,7 @@ https://github.com/Nyegaard/throng/issues
 
 If the sound stutters: fewer Singers, Consonants off, or a larger buffer in your music program.
 With Consonants on, the vowel comes about a sixth of a second after the key, so play a little early.
+Or switch on Sing ahead, next to Play, when the song is written down: then every vowel is on time.
 
 
 Free software under the GNU AGPL, version 3 or later: see LICENSE and NOTICE.md. The source code of this version is at

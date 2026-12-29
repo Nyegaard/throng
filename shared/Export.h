@@ -81,7 +81,7 @@ public:
     bool begin (int what, int phrase)
     {
         if (busy()) return false;
-        job = { what, juce::jlimit (0, (int) phrases.size() - 1, phrase), juce::jmax (0, key.load()), juce::jlimit (0.05f, 1.f, how.load()), size > 0 ? sr.load() : 48000.0, juce::jlimit (20.0, 400.0, bpm.load()), {} };
+        job = { what, juce::jlimit (0, (int) phrases.size() - 1, phrase), juce::jmax (0, key.load()), juce::jlimit (0.05f, 1.f, how.load()), size > 0 ? sr.load() : 48000.0, juce::jlimit (20.0, 400.0, bpm.load()), {}, owner.pickup() };
         const auto preset = owner.userPresetName.isNotEmpty() ? owner.userPresetName : owner.getProgramName (owner.getCurrentProgram());
         const auto speed = " " + juce::String (job.bpm, juce::exactlyEqual (job.bpm, std::round (job.bpm)) ? 0 : 1) + " bpm"; const juce::String tune (phrases[(size_t) job.phrase].name);
         job.name = juce::File::createLegalFileName (preset + " - " + (what == Take ? juce::String ("take") : what == Minute ? juce::String ("last minute") : what == Note ? keyName (job.key) : tune + speed + (what == Loop ? " loop" : "")));
@@ -97,7 +97,7 @@ public:
 
 private:
     static constexpr int kKeep = 60, kBlock = 512; static constexpr float kHush = 1e-4f;
-    struct Job { int what, phrase, key; float how; double rate, bpm; juce::String name; };
+    struct Job { int what, phrase, key; float how; double rate, bpm; juce::String name; int pickup; };
 
     void span (int what, int64_t& a, int64_t& b) const
     {
@@ -130,6 +130,7 @@ private:
         const juce::ScopedLock l (lock); int64_t a, b; span (job.what, a, b); if (b <= a) return;
         // it begins with the first note, to the sample, unless something older still rings there: that is faded in just before.
         // (Looked for a little earlier: the filters let a note be heard a few samples ahead of itself)
+        a = std::max<int64_t> (0, a - job.pickup); if (job.pickup > 0) { const auto hush = [&] (int64_t i) { return std::max (std::abs (ring[0][(size_t) (i % size)]), std::abs (ring[1][(size_t) (i % size)])) <= kHush; }; const int64_t most = std::min (b, a + job.pickup); while (a < most && hush (a)) ++a; }          // sung ahead: from the first consonant on
         const int64_t lead = std::min (a, (int64_t) (0.005 * job.rate)); bool rings = false;
         for (int64_t i = a - lead; i < a - lead / 2; ++i) for (auto& c : ring) rings = rings || std::abs (c[(size_t) (i % size)]) > 1e-5f;
         if (rings) a -= lead;
@@ -149,7 +150,7 @@ private:
             if (job.what == Loop) { loop = std::llround (p.beats * perBeat); beats = p.beats; }
         }
         std::stable_sort (all.begin(), all.end(), [] (const Event& a, const Event& b) { return a.at != b.at ? a.at < b.at : a.vel < b.vel; });        // let go first, then strike
-        song.bpm = job.bpm; song.beat = 0; auto& p = *second; p.prepareToPlay (job.rate, kBlock); const int64_t early = p.getLatencySamples(), most = last + (int64_t) (45 * job.rate);
+        song.bpm = job.bpm; song.beat = 0; auto& p = *second; p.prepareToPlay (job.rate, kBlock); const int64_t early = p.getLatencySamples() - p.pickup(), before = p.pickup(), most = last + (int64_t) (45 * job.rate);
         juce::AudioBuffer<float> b (2, kBlock); size_t next = 0; int64_t loud = 0; bool cut = true, ending = false;
         for (int64_t at = 0; at < most + early && ! threadShouldExit(); at += kBlock)
         {
@@ -158,17 +159,18 @@ private:
             if (at > last && ! ending) { ending = true; p.set ("always", 0); }            // what sounds without keys would never end
             juce::MidiBuffer m; for (; next < all.size() && all[next].at < at + kBlock; ++next) { const auto& e = all[next]; m.addEvent (e.key == kFoot ? juce::MidiMessage::controllerEvent (1, 64, e.vel > 0 ? 127 : 0) : e.vel > 0 ? juce::MidiMessage::noteOn (1, e.key, e.vel) : juce::MidiMessage::noteOff (1, e.key), (int) (e.at - at)); }
             p.processBlock (b, m);
-            for (int i = 0; i < kBlock; ++i) if (at + i >= early) { for (size_t c = 0; c < 2; ++c) { const float x = b.getSample ((int) c, i); s[c].push_back (x); if (std::abs (x) > kHush) loud = at + i - early; } }
-            const int64_t have = at + kBlock - early; done = 0.99f * (float) std::clamp ((double) have / (double) (last + (int64_t) (2 * job.rate)), 0.0, 1.0);
+            for (int i = 0; i < kBlock; ++i) if (at + i >= early) { for (size_t c = 0; c < 2; ++c) { const float x = b.getSample ((int) c, i); s[c].push_back (x); if (std::abs (x) > kHush) loud = at + i - early - before; } }
+            const int64_t have = at + kBlock - early - before; done = 0.99f * (float) std::clamp ((double) have / (double) (last + (int64_t) (2 * job.rate)), 0.0, 1.0);
             if (have > (job.what == Note ? (int64_t) job.rate : last) && have - loud > (int64_t) (0.5 * job.rate)) { cut = false; break; }           // rung out
         }
         p.releaseResources(); if (threadShouldExit()) return;
-        if (! cut) for (auto& c : s) c.resize ((size_t) std::min<int64_t> ((int64_t) c.size(), loud + (int64_t) (0.05 * job.rate)));
+        if (! cut) for (auto& c : s) c.resize ((size_t) std::min<int64_t> ((int64_t) c.size(), std::max<int64_t> (0, loud + before) + (int64_t) (0.05 * job.rate)));
+        if (before > 0 && loop == 0) { size_t from = 0; const auto most1 = std::min (s[0].size(), (size_t) before); while (from < most1 && std::max (std::abs (s[0][from]), std::abs (s[1][from])) <= kHush) ++from; for (auto& c : s) c.erase (c.begin(), c.begin() + (std::ptrdiff_t) from); }
         soften (s, 0, (int) ((cut ? 1.0 : 0.03) * job.rate));
         if (loop > 0) for (auto& c : s)                                           // what rings on after the end is laid over the beginning, as it is when it goes round
         {
-            for (size_t i = (size_t) loop; i < c.size(); ++i) c[i % (size_t) loop] += c[i];
-            c.resize ((size_t) loop, 0.f);
+            std::vector<float> round ((size_t) loop, 0.f); for (size_t i = 0; i < c.size(); ++i) round[(size_t) (((int64_t) i - before % loop + loop) % loop)] += c[i];          // and what comes before the first beat, over the end
+            c.swap (round);
         }
     }
 

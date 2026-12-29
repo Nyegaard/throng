@@ -8,12 +8,13 @@
 
 namespace tg
 {
-enum Index { pFront, pOpen, pPeople, pSpread, pSize, pEffort, pBreath, pVibrato, pRate, pGlide, pAttack, pRelease, pWander, pWidth, pHall, pLevel, pBody, pWords, pArp, pArpRate, pTwang, pPockets, pConsonants, pRoll, pLatin };
+enum Index { pFront, pOpen, pPeople, pSpread, pSize, pEffort, pBreath, pVibrato, pRate, pGlide, pAttack, pRelease, pWander, pWidth, pHall, pLevel, pBody, pWords, pArp, pArpRate, pTwang, pPockets, pConsonants, pRoll, pLatin, pAhead };
 
-class Processor : public fam::Base
+class Processor : public fam::Base, private juce::AudioProcessorValueTreeState::Listener, private juce::AsyncUpdater
 {
 public:
     Processor();
+    ~Processor() override;
     void prepareToPlay (double, int) override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     bool isBusesLayoutSupported (const BusesLayout& l) const override { return l.getMainOutputChannelSet() == juce::AudioChannelSet::stereo(); }
@@ -28,11 +29,16 @@ public:
     tf::Player player;                        // plays something by itself. Never saved, never in an export
     juce::MidiKeyboardState keys;             // the window's own keyboard plays through this
     tf::Exporter wavs;                        // what was just played, and WAV files
-    std::atomic<float> mouthX { 0.5f }, mouthY { 1.f };      // where the mouths are headed just now: the spot on the pad, or a syllable
+    std::atomic<float> mouthX { 0.5f }, mouthY { 1.f };      // where the mouths are headed: the spot on the pad, or a syllable
+    std::atomic<float> shownX { 0.5f }, shownY { 1.f };      // the same as it is heard, which is later if they sing ahead
     std::atomic<bool> ready { false };
     juce::String trouble;
+    int pickup() const override { return value (pAhead) > 0.5f ? early.load() : 0; }
 
 private:
+    void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
+    void handleAsyncUpdate() override { const int late = basic + pickup(); if (late != getLatencySamples()) setLatencySamples (late); }
+    std::atomic<int> basic { 0 }, early { 0 };               // samples: how late the card's answers are, and what singing ahead adds to that
     float gain = 0.5f, wheel = 0;
     tf::Arp arp; tf::Verb hall;
     int syllable = -1; double quiet = 1, turn = 0;            // which one; seconds since the last key went down; where the mouth is on its way round

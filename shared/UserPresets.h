@@ -89,6 +89,8 @@ public:
         else if (const int n = proc.getNumPrograms(); n > 0) picked (1 + (id - 1 + by + n) % n);
     }
 
+    std::function<std::function<void()>()> keepSong;         // remembers what belongs to the song, and gives back a way to restore it
+
     // call from the editor's timer: follows program changes and project loads made by the host
     void sync()
     {
@@ -146,7 +148,9 @@ private:
             if (f.loadFileAsData (mb) && isOurs (mb))
             {
                 dropSessionOnly (mb);
+                const auto songsOwn = keepSong ? keepSong() : std::function<void()>();          // what belongs to the song stays as it is
                 proc.setStateInformation (mb.getData(), (int) mb.getSize());
+                if (songsOwn) songsOwn();
                 lastProgram = proc.getCurrentProgram();
                 currentUser = seenUser = f.getFileNameWithoutExtension();
                 if (afterLoad) afterLoad();

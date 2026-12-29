@@ -34,6 +34,7 @@ static std::vector<fam::Def> table()
         { "consonants", "Consonants", 0, 0, 0, 0, Choice, { "Vowels only", "The words' own", "L", "M", "N", "H", "F", "S", "Sh", "T", "K", "P", "R" } },
         { "roll", "Roll of the r", 1.f, 5.f, 1.f, 0, Int },
         { "latin", "The c in pacem", 0, 0, 0, 0, Choice, { "Pasem", "Patsem", "Pachem" } },
+        { "ahead", "Sing ahead", 0.f, 1.f, 0.f, 0, Bool, {}, {}, true },
     };
 }
 
@@ -97,13 +98,15 @@ static Syllable syllable (int how, int which, int count, int roll, int latin)
     const auto& w = which == 1 ? some : which == 2 ? alleluia : which == 3 ? kyrie : which == 6 ? sanctus : which == 7 ? miserere : which == 8 ? dona : none; const auto& c = w[(size_t) n % w.size()]; const char* on = c[0][0] != 'c' ? c[0] : latin == 1 ? "ts" : latin == 2 ? "tS" : "s"; std::copy_n (on, std::strlen (on), s.on); std::copy_n (c[1], std::strlen (c[1]), s.off); return r();
 }
 
-Processor::Processor() : fam::Base (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true), "Throng", table(), presets()), engine (stats, throats::throats_bin, (size_t) throats::throats_binSize), player (phrases()), wavs (*this, player.phrases, 6.0, [] { return std::make_unique<Processor>(); }) {}
+Processor::Processor() : fam::Base (BusesProperties().withOutput ("Out", juce::AudioChannelSet::stereo(), true), "Throng", table(), presets()), engine (stats, throats::throats_bin, (size_t) throats::throats_binSize), player (phrases()), wavs (*this, player.phrases, 6.0, [] { return std::make_unique<Processor>(); }) { apvts.addParameterListener ("ahead", this); }
+Processor::~Processor() { apvts.removeParameterListener ("ahead", this); cancelPendingUpdate(); }
 
 Controls Processor::controls() const
 {
     Controls c;
     c.across = mouthX; c.open = mouthY; c.people = juce::roundToInt (value (pPeople)); c.spread = value (pSpread); c.size = value (pSize); c.effort = juce::jmin (1.f, value (pEffort) + 0.45f * wheel); c.breath = value (pBreath); c.twang = value (pTwang); c.pockets = value (pPockets); c.vibrato = value (pVibrato); c.rate = value (pRate);
     c.glide = value (pGlide); c.attack = value (pAttack); c.release = value (pRelease); c.wander = value (pWander); c.width = value (pWidth); c.body = (int) value (pBody);
+    c.hall = value (pHall); c.loud = juce::Decibels::decibelsToGain (value (pLevel)) * 0.8f;
     return c;
 }
 
@@ -114,7 +117,7 @@ void Processor::prepareToPlay (double rate, int block)
     trouble = ok ? juce::String() : "Throng lives on the graphics card, and could not get one: " + juce::String (tf::Gpu::lastError()) + ".";
     wavs.prepare (rate, isNonRealtime()); hall.prepare (rate); arp.reset();
     ready = ok; stats.late = 0; pedal = false; kept.fill (false); syllable = -1; quiet = 1; turn = 0;
-    setLatencySamples (engine.latency());
+    basic = engine.latency(); early = engine.early(); setLatencySamples (basic + pickup());
 }
 
 void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& midi)
@@ -127,6 +130,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
     arp.run (midi, n, rate, getPlayHead(), (int) value (pArp), (int) value (pArpRate));
     b.clear();
     if (! ready || n == 0) return;
+    const bool ahead = value (pAhead) > 0.5f; engine.ahead (ahead);
     const int says = (int) value (pWords), how = (int) value (pConsonants); const auto& word = words (says); int last = 0;
     for (const auto m : midi)
     {
@@ -155,8 +159,9 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
     else if (! word.empty()) { const auto s = word[(size_t) (juce::jmax (0, syllable) % (int) word.size())]; mouthX = s.x; mouthY = s.y; }
     else { mouthX = value (pFront); mouthY = value (pOpen); }
     engine.process (b.getArrayOfWritePointers(), n, isNonRealtime(), controls());
-    const float h = value (pHall); hall.run (b.getWritePointer (0), b.getWritePointer (1), n, h * 0.9f, 1.2f + 3.6f * h, 0.42f);
-    const float to = juce::Decibels::decibelsToGain (value (pLevel)) * 0.8f;
+    const auto c = ahead ? engine.sung() : controls(); shownX = c.across; shownY = c.open;          // sung ahead, the hall and the level wait as long as the notes do
+    const float h = c.hall; hall.run (b.getWritePointer (0), b.getWritePointer (1), n, h * 0.9f, 1.2f + 3.6f * h, 0.42f);
+    const float to = c.loud;
     for (int i = 0; i < n; ++i)
     {
         gain += (to - gain) * 0.002f;
@@ -195,7 +200,7 @@ void Pad::paint (juce::Graphics& g)
     static const char* const said[9] { "ee", "\xc3\xbc", "oo", "eh", "\xc3\xb6", "oh", "ae", "ah", "aw" }; g.setFont (tfui::font (15.f, true));
     for (int k = 0; k < 9; ++k) { const juce::Point<float> at { f.getX() + (float) (k % 3) * 0.5f * f.getWidth(), f.getY() + (float) (k / 3) * 0.5f * f.getHeight() }; auto box = juce::Rectangle<float> (34, 20).withCentre (at); g.setColour (pal.sill); g.fillEllipse (box.reduced (4, 0)); g.setColour (pal.text.withAlpha (0.8f)); g.drawText (juce::CharPointer_UTF8 (said[k]), box, juce::Justification::centred); }
     for (const auto& s : proc.engine.seen) if (s.on) { const float r = 2.f + 2.5f * s.loud; g.setColour ((s.body == 1 ? pal.cool : pal.warm).withAlpha (0.35f + 0.5f * s.loud)); g.fillEllipse (juce::Rectangle<float> (2 * r, 2 * r).withCentre ({ f.getX() + s.across * f.getWidth(), f.getY() + s.open * f.getHeight() })); }
-    const juce::Point<float> at { f.getX() + proc.mouthX * f.getWidth(), f.getY() + proc.mouthY * f.getHeight() }; g.setColour (pal.text.withAlpha (holding ? 1.f : 0.85f)); g.drawEllipse (juce::Rectangle<float> (19, 19).withCentre (at), 2);
+    const juce::Point<float> at { f.getX() + proc.shownX * f.getWidth(), f.getY() + proc.shownY * f.getHeight() }; g.setColour (pal.text.withAlpha (holding ? 1.f : 0.85f)); g.drawEllipse (juce::Rectangle<float> (19, 19).withCentre (at), 2);
     g.setFont (tfui::font (12.f)); g.setColour (pal.text.withAlpha (0.5f)); g.drawText ("Tongue in front", getLocalBounds().removeFromBottom (16).withTrimmedLeft (4), juce::Justification::centredLeft); g.drawText ("far back", getLocalBounds().removeFromBottom (16).withTrimmedRight (4), juce::Justification::centredRight);
 }
 
@@ -235,6 +240,7 @@ Editor::Editor (Processor& p)
     put<tfui::Choice> ({ cx + cw / 2 + 24, y + 76, cw - cw / 2 - 24, 28 }, "arprate", "", "How long each step is");
     addPlay (p.player.on, p.player.which, [&p] { juce::StringArray a; for (auto& f : p.player.phrases) a.add (f.name); return a; }(), "Plays something by itself, so you have both hands free. It follows the tempo of your song, and never ends up in an export");
     addWav (p.wavs);
+    put<tfui::Toggle> ({ 580, 11, 86, 24 }, "ahead", "Sing ahead", "For a song that is written down: they know what comes, so the consonants begin before the beat and every vowel lands on it, as in a real choir. It costs 0.32 s of delay, which your program makes up for. Switch it off to play by hand. A preset leaves it as it is");
     pad.setTooltip ("Where the tongue is and how open the mouth. Left is the tongue in front, right is far back; up is nearly closed, down is wide open. Every dot is somebody singing");
     addAndMakeVisible (pad); pad.setBounds (kW - 232, 200, 216, 250);
 
