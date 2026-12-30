@@ -139,12 +139,12 @@ constexpr float KMG[19] { .0401f, .0645f, -.0291f, .0436f, .0383f, .0516f, .019f
 constexpr float KMN[19] { .0652f, .048f, -.0047f, .0363f, .0448f, .0299f, .0353f, .9504f, .0528f, -1.279f, .0105f, .5318f, 13.71f, 1.12f, .3148f, 0, 1, 0, 0 };
 constexpr float KFR[19] { .0302f, .0432f, -.0726f, .0669f, .0422f, .0304f, .0148f, .9771f, .0162f, -.8648f, .0046f, .7585f, 2.202f, 6.088f, .624f, 0, 1, 0, 0 };
 constexpr float KFC[19] { .0216f, .0515f, -.0656f, .0588f, .1366f, .0683f, .0361f, .698f, .0765f, .7089f, .0051f, -1.105f, 11.13f, 2.987f, .7661f, 0, 1, 0, 0 };
-constexpr float DME[15] { .0451f, .0384f, .0725f, .2286f, .3897f, .0485f, -.9721f, -1.057f, .0495f, .1565f, 10.33f, 5.849f, .1023f, 0, .0376f };
-constexpr float DFE[15] { .0565f, .0421f, .0779f, .9151f, .4798f, .0956f, -2.423f, -1.091f, .0151f, .0473f, 11.66f, 3.841f, .1062f, 0, .0026f };
-constexpr float BME[15] { .0484f, .0519f, .0644f, .7049f, .3652f, .0708f, 2.162f, .6008f, .0238f, .4788f, 13.32f, .8937f, .122f, -.1289f, .0001f };
-constexpr float BMX[15] { .0478f, .0641f, .0456f, .261f, .6354f, .0826f, .4563f, .851f, .0557f, .759f, 14.52f, 7.459f, .1059f, .2341f, .0264f };
-constexpr float KMX[15] { .0667f, .0702f, .0776f, 0, 0, 0, -1.413f, -2.956f, .0597f, .5583f, 2.45f, 1.408f, .147f, 0, 0 };
-constexpr float KFX[15] { .0472f, .062f, .0785f, 0, 0, 0, 1.398f, 1.397f, .0276f, .8678f, 6.989f, 7.513f, .2318f, 0, 0 };
+constexpr float DME[16] { .0451f, .0384f, .0725f, .2286f, .3897f, .0485f, -.9721f, -1.057f, .0495f, .1565f, 10.33f, 5.849f, .1023f, 0, .0376f };
+constexpr float DFE[16] { .0565f, .0421f, .0779f, .9151f, .4798f, .0956f, -2.423f, -1.091f, .0151f, .0473f, 11.66f, 3.841f, .1062f, 0, .0026f };
+constexpr float BME[16] { .0484f, .0519f, .0644f, .7049f, .3652f, .0708f, 2.162f, .6008f, .0238f, .4788f, 13.32f, .8937f, .122f, -.1289f, .0001f };
+constexpr float BMX[16] { .0478f, .0641f, .0456f, .261f, .6354f, .0826f, .4563f, .851f, .0557f, .759f, 14.52f, 7.459f, .1059f, .2341f, .0264f };
+constexpr float KMX[16] { .0667f, .0702f, .0776f, 0, 0, 0, -1.413f, -2.956f, .0597f, .5583f, 2.45f, 1.408f, .147f, 0, 0 };
+constexpr float KFX[16] { .0472f, .062f, .0785f, 0, 0, 0, 1.398f, 1.397f, .0276f, .8678f, 6.989f, 7.513f, .2318f, 0, 0 };
 }
 // which of them, before a vowel. last, next: the consonants around it, or 0. Where there are none, what was there already was as good, or it hasn't been tried (before the tap of a Latin r). A Latin p and k were picked by ear and stay
 inline const float* opening (char c, char last, char next, bool cold, bool woman, bool english)
