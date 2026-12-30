@@ -22,7 +22,7 @@ struct Singer               // Engine.h has the same
     float shimmer, give, slow, rub, soak; uint dice; float pockets, spare;     // and in width; the walls and the losses against the usual ones; whose dice; how much of the deep pockets
     // for those who sing words (tg_talk.hlsl)
     uint says0, says1, said, gates;                 // which consonants the mouth is doing (kNone: none); where their mouths begin; where the doors across the narrowest place are listed
-    uint nose, gated, opener, sunk;               // where it is told which cells the nose begins at; is there a narrow place to look after; the first chunk with words; where in `state` it is kept how far the skin has moved
+    uint nose, gated, opener, sunk;               // where it is told which cells the nose begins at; is there a narrow place to look after (2: it goes, 3: it comes, over this chunk); the first chunk with words; where in `state` it is kept how far the skin has moved
     float mouth0, mouth1, velum0, velum1;           // how much of the two at the end of the chunk (mouth1 below 0: and both are shut at once, tg_mouth.hlsl); cm2 between mouth and nose
     float sigh0, sigh1, hiss0, hiss1;               // folds that stand open, 0 to 1; how loud the jet is
     float tight, beyond, jet1, jet2;                // the narrowest place against its doors; mm2 behind it; where along the jet its noise comes from
