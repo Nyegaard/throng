@@ -240,6 +240,7 @@ void Engine::fill (int slot, const float* const*)
             const float cx = gx * 0.25f, cy = gy * 0.25f; const int jx = std::min ((int) cx, 1), jy = std::min ((int) cy, 1); const float bx = cx - (float) jx, by = cy - (float) jy; const float* a = p.areas.data() + does.which[j] * 9 + jy * 3 + jx; mouth += does.much[j] * ((1 - by) * ((1 - bx) * a[0] + bx * a[1]) + by * ((1 - bx) * a[3] + bx * a[4]) - mouth);
         }
         const float lam = std::min (0.577f, (float) (kSpeed * dt / (kCell * 1e-3 * size))), carry = t.plug * lam * std::sqrt (2 * kPi / std::max (0.5f, mouth)), per = hz * dt;
+        if (std::exchange (afresh[(size_t) k], false)) v.fresh = true;
         v.newest = (v.newest + 1) % 3; const auto was = [&] (float& old, float x) { const float a = v.fresh ? x : old; old = x; return a; };
         q = {}; q.slot = (uint32_t) k; q.cells = (uint32_t) p.cells; q.links = linksAt[(size_t) v.body]; q.nodes = nodesAt[(size_t) v.body]; q.seed = v.seed * 2654435761u + (uint32_t) ((stream->turns() - (own ? own->born / kChunk : 0)) * 7919); if (v.fresh) q.seed = v.seed; q.fresh = v.fresh; q.newest = (uint32_t) v.newest; q.node = (uint32_t) node; q.wx = ax; q.wy = ay;
         q.lam0 = was (v.lam, lam); q.lam1 = lam; q.carry0 = was (v.carry, carry); q.carry1 = carry; q.hz0 = was (v.hz, per); q.hz1 = per; q.push0 = v.fresh ? 0 : v.push; q.push1 = v.push = push; q.much0 = v.fresh ? 0 : v.much; q.much1 = v.much = much; q.open0 = was (v.open, open); q.open1 = open;
@@ -284,9 +285,11 @@ void Engine::finish (int slot, float* const* out)
 {
     const float* x = line->out<float> (slot); const auto& s = sent[(size_t) slot]; if (s.talkers > 0) spoke = true; else if (s.n == 0 && spoke) { spoke = false; thump = {}; } const int h = kReach * perSample;
     for (auto& m : mix) { std::copy (m.begin() + steps, m.end(), m.begin()); std::fill (m.end() - steps, m.end(), 0.f); }
+    // Nobody should ever blow up. But one number that is none would stay in every filter behind it, and the plugin would be silent for good: so that singer is left out, and takes a new breath
+    for (int k = 0; k < s.n; ++k) { const auto one = (size_t) s.slot[(size_t) k]; const float* from = x + one * kLongest; bool fine = true; for (int i = 0; i < steps; ++i) fine &= std::abs (from[i]) < 2e4f; broken[one] = ! fine; if (! fine) { afresh[one] = true; warmth[one] = {}; } }
     for (int k = 0; k < s.n; ++k)
     {
-        const auto j = (size_t) k; const float* from = lanes.empty() ? warm (x + (size_t) s.slot[j] * kLongest, s.slot[j], s.body[j], s.fresh[j], tune) : x + (size_t) s.slot[j] * kLongest; float *l = mix[0].data() + 2 * h, *r = mix[1].data() + 2 * h; const float dl = (s.l1[j] - s.l0[j]) / steps, dr = (s.r1[j] - s.r0[j]) / steps, l0 = s.l0[j], r0 = s.r0[j];
+        const auto j = (size_t) k; if (broken[(size_t) s.slot[j]]) continue; const float* from = lanes.empty() ? warm (x + (size_t) s.slot[j] * kLongest, s.slot[j], s.body[j], s.fresh[j], tune) : x + (size_t) s.slot[j] * kLongest; float *l = mix[0].data() + 2 * h, *r = mix[1].data() + 2 * h; const float dl = (s.l1[j] - s.l0[j]) / steps, dr = (s.r1[j] - s.r0[j]) / steps, l0 = s.l0[j], r0 = s.r0[j];
         for (int i = 0; i < steps; ++i) { l[i] += from[i] * (l0 + dl * (float) i); r[i] += from[i] * (r0 + dr * (float) i); }
     }
     const float dull = 1 - std::exp (-2 * kPi * tune.dullAt / (float) sr), top0 = topNow; topNow = tune.dullTo - 0.18f * std::clamp (kept.c.twang, 0.f, 1.f);
@@ -305,7 +308,7 @@ void Engine::finish (int slot, float* const* out)
     for (int j = 0; j < (int) lanes.size(); ++j)
     {
         auto& z = lanes[(size_t) j]; auto& m = z.mix; std::copy (m.begin() + steps, m.end(), m.begin()); std::fill (m.end() - steps, m.end(), 0.f); const float soften = 1 - std::exp (-2 * kPi * z.t.dullAt / (float) sr);
-        for (int k = 0; k < s.n; ++k) if (s.slot[(size_t) k] % kLanes == j) { const float *from = warm (x + (size_t) s.slot[(size_t) k] * kLongest, s.slot[(size_t) k], s.body[(size_t) k], s.fresh[(size_t) k], z.t), g0 = s.g0[(size_t) k], dg = (s.g1[(size_t) k] - g0) / steps; for (int i = 0; i < steps; ++i) m[(size_t) (2 * h + i)] += from[i] * (g0 + dg * (float) i); }
+        for (int k = 0; k < s.n; ++k) if (s.slot[(size_t) k] % kLanes == j && ! broken[(size_t) s.slot[(size_t) k]]) { const float *from = warm (x + (size_t) s.slot[(size_t) k] * kLongest, s.slot[(size_t) k], s.body[(size_t) k], s.fresh[(size_t) k], z.t), g0 = s.g0[(size_t) k], dg = (s.g1[(size_t) k] - g0) / steps; for (int i = 0; i < steps; ++i) m[(size_t) (2 * h + i)] += from[i] * (g0 + dg * (float) i); }
         for (int i = 0; i < kChunk; ++i) { const float* a = m.data() + i * perSample; float v = 0; for (int k = 0; k <= 2 * h; ++k) v += fir[(size_t) k] * a[k]; z.soft[0] += (v - z.soft[0]) * soften; z.soft[1] += (z.soft[0] - z.soft[1]) * soften; const float y = z.soft[1] + z.t.dullTo * (v - z.soft[1]); z.heard.push_back (spoke ? unthump (y, z.thump) : y); }
     }
 }

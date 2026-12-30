@@ -149,7 +149,7 @@ void main (uint3 group : SV_GroupID, uint me : SV_GroupIndex)
         if (L > 1e-3)
         {
             const float dL = (L - wasL) * 0.2; wasL += dL; Ul += all4.x + 6.2831853 * 15 * dt * (stream[s & 1] * unit / (cell * cell) - Ul) * (q.velum1 <= 0); const float u0 = Ul / max (wasL, 1e-3), went = all4.x / L + lipsBack, k1 = 0.5 / (dense * speed * speed), a1 = k1 * (1 + carryNow), R = u0 + went + wasQ, u1 = 2 * R / (1 + sqrt (1 + 4 * a1 * abs (R)));
-            puff1 += (q.puff * rush (abs (u0) / unit, L * cell * cell, die1, lipLow) - puff1) * soft4; const float x = puff1, q1 = clamp (k1 * u1 * abs (u1), -3000, 3000); lipsBack = (q1 - wasQ) + carryNow * q1 - ((x - wasX) + carryNow * x) - dL / max (wasL, 1e-3) * u0; wasQ = q1; wasX = x;
+            puff1 += (q.puff * rush (min (abs (u0) / unit, 1.3 * sqrt (lerp (q.push0, q.push1, f))), L * cell * cell, die1, lipLow) - puff1) * soft4; const float x = puff1, q1 = clamp (k1 * u1 * abs (u1), -3000, 3000); lipsBack = (q1 - wasQ) + carryNow * q1 - ((x - wasX) + carryNow * x) - dL / max (wasL, 1e-3) * u0; wasQ = q1; wasX = x;
         }
         else { Ul = 0; wasQ = 0; wasX = 0; lipsBack = 0; wasL = L; lipLow *= 0.99; }
         // through the narrow place

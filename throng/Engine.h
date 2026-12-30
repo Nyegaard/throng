@@ -122,7 +122,7 @@ private:
     std::vector<Event> events; std::array<Voice, kMost> voices;
     struct Sent { int n = 0, talkers = 0; std::array<int, kMost> slot, body; std::array<bool, kMost> fresh; std::array<float, kMost> l0, l1, r0, r1, g0, g1; }; std::vector<Sent> sent;
     std::vector<float> fir; std::array<std::vector<float>, 2> mix, half; std::array<tf::HalfUp, 2> up; std::array<std::array<float, 2>, 2> soft {}; std::array<std::array<float, 4>, 2> thump {}; bool spoke = false;
-    std::vector<uint32_t> linksAt; std::array<std::array<float, 2>, kMost> warmth {}; std::array<float, kLongest> warmed {};
+    std::vector<uint32_t> linksAt; std::array<std::array<float, 2>, kMost> warmth {}; std::array<float, kLongest> warmed {}; std::array<bool, kMost> broken {}, afresh {};          // singers whose chunk is no sound any more, and those who have to begin again for it
     int64_t now = 0; int count = 0; float bendBy = 0, bendNow = 0, topNow = 0.6f;
     std::minstd_rand rng { 11 };
     float dice() { return roll (rng); }
