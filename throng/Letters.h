@@ -115,8 +115,74 @@ inline void endsShut (char c, const float* z, float t, Doing& to)
     else { to.apart = std::max (to.apart, along (t, { { 0.03f, 0 }, { 0.08f, z[9] }, { 2, z[9] } })); to.voice = std::min (to.voice, along (t, { { 0.01f, 1 }, { 0.05f, 0 } })); }
 }
 
+// Numbers for them that were searched for overnight, his (M) and hers (F): a recogniser had to hear them as often as it hears real singers', and they had to be no louder and no longer than theirs. G: after a glide (my day), V: after a vowel, N: after an n, m or l, R: after a rest, C: that, and before an l or r (dream). E: at the end of a word, X: there, after an n, m or l
+namespace shut
+{
+constexpr float DMG[19] { .0539f, .0352f, -.0497f, .0453f, .4352f, 0, .02f, .1953f, .0772f, -1.635f, .005f, -.1295f, 13.61f, 5.056f, .937f, .0095f, 1.075f, 0, .132f };
+constexpr float DMN[19] { .0393f, .0472f, -.0492f, .0651f, .5361f, 0, .02f, .1366f, .0467f, -1.003f, .0177f, .9335f, 11.57f, 5.778f, .9189f, 0, 1, 0, .1532f };
+constexpr float DMC[19] { .0336f, .0243f, -.0355f, .0676f, .7205f, 0, .02f, .1083f, .0202f, -2.531f, .0041f, -1.343f, 9.244f, 4.613f, .9444f, 0, 1, 0, .0898f };
+constexpr float DFN[19] { .0428f, .0472f, -.041f, .0625f, .5896f, 0, .02f, .2827f, .0193f, 1.303f, .0168f, -1.267f, 11.68f, 2.074f, .8142f, 0, 1, 0, .0758f };
+constexpr float DFR[19] { .0254f, .0122f, -.0424f, .0594f, .6225f, 0, .02f, .1269f, .0145f, 2.274f, .0079f, -2.945f, 8.396f, 7.663f, .9335f, 0, 1, 0, .0572f };
+constexpr float DFC[19] { .0373f, .0589f, -.0558f, .0639f, .9754f, 0, .02f, .1739f, .0331f, 1.568f, .0191f, 1.354f, 12.66f, .795f, .9401f, 0, 1, 0, .0952f };
+constexpr float BMG[19] { .0171f, .0726f, -.0492f, .0522f, .7582f, 0, .02f, .2156f, .0257f, -.8719f, .0087f, -.8647f, 13.51f, 7.047f, .8521f, -.0112f, 1.255f, .3829f, .0484f };
+constexpr float BMV[19] { .0473f, .0667f, -.0481f, .0627f, .8203f, 0, .02f, .1661f, .0301f, -.4697f, .0056f, -1.786f, 14.64f, 3.829f, .9322f, 0, 1, .0166f, .0486f };
+constexpr float BMR[19] { .0659f, .0167f, -.0437f, .0216f, .8406f, 0, .02f, .1484f, .0488f, -1.633f, .0133f, -.5554f, 11.34f, 6.773f, .9414f, 0, 1, .3721f, .0449f };
+constexpr float BMC[19] { .0298f, .0223f, -.0231f, .0169f, .4012f, 0, .02f, .0046f, .0515f, .7726f, .0185f, .2127f, 6.264f, 1.855f, .6655f, 0, 1, -1.926f, .1676f };
+constexpr float BFG[19] { .0218f, .0595f, -.0117f, .0279f, .724f, 0, .02f, .0661f, .0051f, .0505f, .0198f, -.6589f, 14.47f, 6.8f, .9168f, -.0152f, 1.128f, .1438f, 0 };
+constexpr float BFV[19] { .0296f, .0267f, -.0456f, .0187f, .8067f, 0, .02f, .2923f, .008f, 1.341f, .0186f, -.3074f, 7.972f, 7.463f, .9458f, 0, 1, .8519f, .0018f };
+constexpr float BFR[19] { .04f, .0139f, -.0442f, .0653f, .3789f, 0, .02f, .2647f, .039f, 1.916f, .0104f, .9919f, 7.065f, .802f, .928f, 0, 1, 1.135f, .0309f };
+constexpr float BFC[19] { .0492f, .0312f, -.0731f, .0557f, .9633f, 0, .02f, .0474f, .0285f, 2.044f, .0157f, -1.884f, 14.57f, 6.867f, .9345f, 0, 1, 1.584f, .0894f };
+constexpr float PMG[19] { .0318f, .0931f, -.07f, .0622f, .1104f, .0289f, .0477f, .5433f, .0681f, -1.73f, .0091f, -2.573f, 11.17f, 7.159f, .6623f, -.0081f, .8821f, -.9977f, 0 };
+constexpr float PMC[19] { .0197f, .0375f, -.0499f, .053f, .0466f, .0115f, .0343f, .0106f, .0329f, -1.202f, .0186f, .85f, 15.06f, 2.614f, .8866f, 0, 1, .1731f, 0 };
+constexpr float PFG[19] { .0583f, .0499f, -.0729f, .0291f, .0256f, .0333f, .0398f, .1405f, .071f, .596f, .0214f, .0879f, 14.97f, 5.435f, .9356f, .0366f, .9269f, -.0144f, 0 };
+constexpr float KMG[19] { .0401f, .0645f, -.0291f, .0436f, .0383f, .0516f, .019f, .8732f, .0762f, -1.214f, .0113f, -2.622f, 15.33f, 7.677f, .8957f, .0164f, .6657f, 0, 0 };
+constexpr float KMN[19] { .0652f, .048f, -.0047f, .0363f, .0448f, .0299f, .0353f, .9504f, .0528f, -1.279f, .0105f, .5318f, 13.71f, 1.12f, .3148f, 0, 1, 0, 0 };
+constexpr float KFR[19] { .0302f, .0432f, -.0726f, .0669f, .0422f, .0304f, .0148f, .9771f, .0162f, -.8648f, .0046f, .7585f, 2.202f, 6.088f, .624f, 0, 1, 0, 0 };
+constexpr float KFC[19] { .0216f, .0515f, -.0656f, .0588f, .1366f, .0683f, .0361f, .698f, .0765f, .7089f, .0051f, -1.105f, 11.13f, 2.987f, .7661f, 0, 1, 0, 0 };
+constexpr float DME[15] { .0451f, .0384f, .0725f, .2286f, .3897f, .0485f, -.9721f, -1.057f, .0495f, .1565f, 10.33f, 5.849f, .1023f, 0, .0376f };
+constexpr float DFE[15] { .0565f, .0421f, .0779f, .9151f, .4798f, .0956f, -2.423f, -1.091f, .0151f, .0473f, 11.66f, 3.841f, .1062f, 0, .0026f };
+constexpr float BME[15] { .0484f, .0519f, .0644f, .7049f, .3652f, .0708f, 2.162f, .6008f, .0238f, .4788f, 13.32f, .8937f, .122f, -.1289f, .0001f };
+constexpr float BMX[15] { .0478f, .0641f, .0456f, .261f, .6354f, .0826f, .4563f, .851f, .0557f, .759f, 14.52f, 7.459f, .1059f, .2341f, .0264f };
+constexpr float KMX[15] { .0667f, .0702f, .0776f, 0, 0, 0, -1.413f, -2.956f, .0597f, .5583f, 2.45f, 1.408f, .147f, 0, 0 };
+constexpr float KFX[15] { .0472f, .062f, .0785f, 0, 0, 0, 1.398f, 1.397f, .0276f, .8678f, 6.989f, 7.513f, .2318f, 0, 0 };
+}
+// which of them, before a vowel. last, next: the consonants around it, or 0. Where there are none, what was there already was as good, or it hasn't been tried (before the tap of a Latin r). A Latin p and k were picked by ear and stay
+inline const float* opening (char c, char last, char next, bool cold, bool woman, bool english)
+{
+    if (! c || ! std::strchr ("bdpk", c) || ((c == 'p' || c == 'k') && ! english) || (next && next != 'l' && next != 'q')) return nullptr;
+    const bool more = next != 0, glide = glides (last), hum = last && std::strchr ("mnNl", last); if (last && ! glide && ! hum) return nullptr; using namespace shut;
+    switch (c)
+    {
+        case 'd': return woman ? (more && (cold || hum) ? DFC : cold ? DFR : DFN) : cold ? DMC : glide ? DMG : DMN;
+        case 'b': if (cold) return woman ? (more ? BFC : BFR) : more ? BMC : BMR; if (more) return woman ? BFV : BMV; return hum ? nullptr : woman ? BFG : glide ? BMG : BMV;
+        case 'p': if (cold) return more && ! woman ? PMC : nullptr; if (woman) return glide || more ? PFG : nullptr; return glide && ! more ? PMG : nullptr;
+        default: if (cold) return ! woman ? nullptr : more ? KFC : KFR; if (hum) return ! more ? KMN : woman ? KFC : nullptr; return glide && ! woman ? KMG : nullptr;
+    }
+}
+// and at the end of a word, when nothing follows
+inline const float* ending (char c, char last, bool woman, bool english)
+{
+    const bool hum = last && std::strchr ("mnNl", last); if (last && ! hum && ! glides (last)) return nullptr; using namespace shut;
+    return c == 'd' ? (hum ? nullptr : woman ? DFE : DME) : c == 'b' ? (woman ? nullptr : hum ? BMX : BME) : c == 'k' && english ? (! hum ? nullptr : woman ? KFX : KMX) : nullptr;
+}
+// for one of the letters on a note: a glide before one of them gets out of its way
+inline const float* opening (const Syllable& s, int j, bool cold, bool woman)
+{
+   #ifdef TG_TRIALS
+    if (const float* z = s.starting (s.on[j], s.on[j + 1])) return z;
+   #endif
+    return glides (s.on[j]) && s.on[j + 1] ? opening (s.on[j + 1], s.on[j], s.on[j + 2], false, woman, s.flows) : opening (s.on[j], j > 0 ? s.on[j - 1] : 0, s.on[j + 1], cold, woman, s.flows);
+}
+inline const float* ending (const Syllable& s, int j, bool woman)
+{
+   #ifdef TG_TRIALS
+    if (const float* z = s.ending (s.off[j])) return z;
+   #endif
+    return s.off[j + 1] ? nullptr : ending (s.off[j], j > 0 ? s.off[j - 1] : 0, woman, s.flows);
+}
+
 // t: s from the vowel. cold: after a rest, so the mouth is ready before the breath comes
-inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const Shape* trial = nullptr, const float* start = nullptr, const float* stop = nullptr)      // across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
+inline void act (char c, char last, char next, float t, bool cold, bool woman, float across, float jaw, float roll, float every, Doing& to, const float* stop = nullptr, const Shape* trial = nullptr, const float* start = nullptr)      // stop: numbers for a b, d, p or k, or for the one after this glide. across, jaw: where the vowel is on the chart, front to back and closed to open. last, next: the consonants around it, or 0
 {
     const auto shut = [&] (float from, float closed, float opens, float open) { to.mouth (mouthOf (c), along (t, { { cold ? from - 0.08f : from, 0 }, { cold ? closed - 0.08f : closed, 1 }, { opens, 1 }, { open, 0 } })); };
     if (c && std::strchr ("nNdrR", c) && t > -0.18f && t < 0) to.pops (mouthOf (c), 0);        // only what is meant to hiss does: without this the tap of his r had a click in it
@@ -180,7 +246,7 @@ inline std::pair<float, float> moves (char c) { return c == 'h' || (c && std::st
 
 // the consonants after a vowel, when nothing follows. t: s since the note was let go. until: when the next of them begins
 inline float until (char c) { return ! c ? 0.f : glides (c) ? 0.07f : hisses (c) ? 0.13f : std::strchr ("mnNl", c) ? 0.09f : 0.1f; }
-inline void close (char c, float t, float until, char after, bool woman, Doing& to, const float* trial = nullptr, const float* stop = nullptr)
+inline void close (char c, float t, float until, char after, bool woman, Doing& to, const float* stop = nullptr, const float* trial = nullptr)
 {
     if (stop != nullptr) { endsShut (c, stop, t, to); return; }
     if (glides (c)) { glide (c, along (t, { { -0.02f, 0 }, { 0.1f, 1 } }), to); return; }
@@ -217,5 +283,5 @@ inline Syllable joined (const Syllable& first, Syllable s)
     for (int k = 0; k < n; ++k) if (all[k] == 'n' && (all[k + 1] == 'k' || all[k + 1] == 'g')) all[k] = 'N';
     std::memset (s.on, 0, sizeof (s.on)); std::copy_n (all, n, s.on); return s;
 }
-inline float lasts (char c, char after, bool woman) { return ! c ? 0.f : glides (c) ? 0.12f : hisses (c) ? (c == 's' ? 0.16f : 0.2f) : std::strchr ("mnNl", c) ? 0.17f : c == 't' ? (glides (after) ? kTie[woman ? 1 : 0][6] : after ? 0.17f : kEndPlain) : 0.17f; }      // how long the breath goes on for it
+inline float lasts (char c, char after, bool woman, const float* stop = nullptr) { return stop != nullptr ? stop[12] : ! c ? 0.f : glides (c) ? 0.12f : hisses (c) ? (c == 's' ? 0.16f : 0.2f) : std::strchr ("mnNl", c) ? 0.17f : c == 't' ? (glides (after) ? kTie[woman ? 1 : 0][6] : after ? 0.17f : kEndPlain) : 0.17f; }      // how long the breath goes on for it
 } // namespace tg
