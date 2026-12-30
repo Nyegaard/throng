@@ -115,7 +115,7 @@ inline void endsShut (char c, const float* z, float t, Doing& to)
     else { to.apart = std::max (to.apart, along (t, { { 0.03f, 0 }, { 0.08f, z[9] }, { 2, z[9] } })); to.voice = std::min (to.voice, along (t, { { 0.01f, 1 }, { 0.05f, 0 } })); }
 }
 
-// Numbers for them that were searched for overnight, his (M) and hers (F): a recogniser had to hear them as often as it hears real singers', and they had to be no louder and no longer than theirs. G: after a glide (my day), V: after a vowel, N: after an n, m or l, R: after a rest, C: that, and before an l or r (dream). E: at the end of a word, X: there, after an n, m or l
+// Numbers for them that were searched for overnight, his (M) and hers (F): a recogniser had to hear them as often as it hears real singers', and they had to be no louder and no longer than theirs. G: after a glide (my day), V: after a vowel, N: after an n, m or l, R: after a rest, C: that, and before an l or r (dream). E: at the end of a word, X: there, after an n, m or l; H: only after an n or m, L: only after an l. Two at the end: VL a vowel and then an l (my blue), CL and CR a rest and then an l or an r
 namespace shut
 {
 constexpr float DMG[19] { .0539f, .0352f, -.0497f, .0453f, .4352f, 0, .02f, .1953f, .0772f, -1.635f, .005f, -.1295f, 13.61f, 5.056f, .937f, .0095f, 1.075f, 0, .132f };
@@ -145,6 +145,18 @@ constexpr float BME[16] { .0484f, .0519f, .0644f, .7049f, .3652f, .0708f, 2.162f
 constexpr float BMX[16] { .0478f, .0641f, .0456f, .261f, .6354f, .0826f, .4563f, .851f, .0557f, .759f, 14.52f, 7.459f, .1059f, .2341f, .0264f };
 constexpr float KMX[16] { .0667f, .0702f, .0776f, 0, 0, 0, -1.413f, -2.956f, .0597f, .5583f, 2.45f, 1.408f, .147f, 0, 0 };
 constexpr float KFX[16] { .0472f, .062f, .0785f, 0, 0, 0, 1.398f, 1.397f, .0276f, .8678f, 6.989f, 7.513f, .2318f, 0, 0 };
+constexpr float BMVL[19] { .0401f, .0714f, -.0202f, .0527f, .3145f, 0, .02f, .0122f, .0709f, -.7094f, .0196f, -.1182f, 4.923f, 6.068f, .7729f, 0, 1.f, 1.543f, .0674f };
+constexpr float BFCR[19] { .039f, .0195f, -.0356f, .0649f, .8117f, 0, .02f, .0229f, .0083f, .6332f, .0046f, .8476f, 11.59f, 7.88f, .9375f, 0, 1.f, 1.082f, .1105f };
+constexpr float PMVL[19] { .0188f, .0932f, -.0106f, .0361f, .0378f, -.0019f, .0229f, .1603f, .0032f, -.3275f, .0228f, -2.757f, 3.058f, 7.728f, .3371f, 0, 1.f, .1154f, 0 };
+constexpr float PMCL[19] { .0289f, .0448f, -.0309f, .0325f, .0756f, .0162f, .0133f, .0243f, .0054f, .2009f, .0194f, -1.881f, 6.675f, 1.374f, .8997f, 0, 1.f, -.1872f, 0 };
+constexpr float KMCL[19] { .0171f, .0943f, -.0745f, .0475f, .3236f, -.0019f, .0482f, .5219f, .0608f, -.3085f, .0147f, -1.791f, 14.76f, 3.497f, .9433f, 0, 1.f, 0, 0 };
+constexpr float DMH[16] { .0282f, .037f, .0772f, .4992f, .2208f, .0968f, -1.555f, -1.325f, .0551f, .2564f, 11.07f, 7.014f, .1139f, 0, .0401f, .0578f };
+constexpr float DML[16] { .0307f, .0471f, .077f, .2575f, .3619f, .0485f, -.2505f, .937f, .0478f, .2701f, 14.69f, 1.62f, .2545f, 0, .0132f, .1343f };
+constexpr float DFH[16] { .0336f, .0329f, .0778f, .8346f, .5165f, .1001f, .8753f, -.5026f, .016f, .6311f, 9.806f, 5.029f, .1019f, 0, .0044f, .0624f };
+constexpr float DFL[16] { .0456f, .0565f, .0686f, .2118f, .6834f, .0393f, 1.064f, 1.223f, .0484f, .8777f, 14.88f, 7.59f, .1572f, 0, .021f, .0609f };
+constexpr float PMH[16] { .0328f, .071f, .059f, 0, 0, 0, -2.711f, 1.036f, .0046f, .073f, 9.889f, 3.553f, .1351f, -.7132f, 0, .0606f };
+constexpr float PML[16] { .049f, .0772f, .0746f, 0, 0, 0, .6809f, .1913f, .0398f, .3982f, 7.905f, 7.773f, .2755f, -.7679f, 0, .1172f };
+constexpr float KMH[16] { .0614f, .0692f, .0684f, 0, 0, 0, -1.613f, -2.737f, .051f, .7328f, 4.396f, 5.186f, .2285f, 0, 0, .1142f };
 }
 // which of them, before a vowel. last, next: the consonants around it, or 0. Where there are none, what was there already was as good, or it hasn't been tried (before the tap of a Latin r). A Latin p and k were picked by ear and stay
 inline const float* opening (char c, char last, char next, bool cold, bool woman, bool english)
@@ -154,16 +166,24 @@ inline const float* opening (char c, char last, char next, bool cold, bool woman
     switch (c)
     {
         case 'd': return woman ? (more && (cold || hum) ? DFC : cold ? DFR : DFN) : cold ? DMC : glide ? DMG : DMN;
-        case 'b': if (cold) return woman ? (more ? BFC : BFR) : more ? BMC : BMR; if (more) return woman ? BFV : BMV; return hum ? nullptr : woman ? BFG : glide ? BMG : BMV;
-        case 'p': if (cold) return more && ! woman ? PMC : nullptr; if (woman) return glide || more ? PFG : nullptr; return glide && ! more ? PMG : nullptr;
-        default: if (cold) return ! woman ? nullptr : more ? KFC : KFR; if (hum) return ! more ? KMN : woman ? KFC : nullptr; return glide && ! woman ? KMG : nullptr;
+        case 'b': if (cold) return woman ? (next == 'q' ? BFCR : more ? BFC : BFR) : more ? BMC : BMR; if (more) return woman ? BFV : next == 'l' ? BMVL : BMV; return hum ? nullptr : woman ? BFG : glide ? BMG : BMV;
+        case 'p': if (cold) return woman || ! more ? nullptr : next == 'l' ? PMCL : PMC; if (woman) return glide || more ? PFG : nullptr; return next == 'l' ? PMVL : glide && ! more ? PMG : nullptr;
+        default: if (cold) return ! woman ? (next == 'l' ? KMCL : nullptr) : more ? KFC : KFR; if (hum) return ! more ? KMN : woman ? KFC : nullptr; return glide && ! woman ? KMG : nullptr;
     }
 }
 // and at the end of a word, when nothing follows
 inline const float* ending (char c, char last, bool woman, bool english)
 {
     const bool hum = last && std::strchr ("mnNl", last); if (last && ! hum && ! glides (last)) return nullptr; using namespace shut;
-    return c == 'd' ? (hum ? nullptr : woman ? DFE : DME) : c == 'b' ? (woman ? nullptr : hum ? BMX : BME) : c == 'k' && english ? (! hum ? nullptr : woman ? KFX : KMX) : nullptr;
+    const bool ell = last == 'l'; if ((c == 'p' || c == 'k') && ! english) return nullptr;
+    switch (c)
+    {
+        case 'd': return hum ? (woman ? (ell ? DFL : DFH) : ell ? DML : DMH) : woman ? DFE : DME;
+        case 'b': return woman ? nullptr : hum ? BMX : BME;
+        case 'p': return woman || ! hum ? nullptr : ell ? PML : PMH;
+        case 'k': return ! hum ? nullptr : woman ? KFX : ell ? KMX : KMH;
+        default: return nullptr;
+    }
 }
 // for one of the letters on a note: a glide before one of them gets out of its way
 inline const float* opening (const Syllable& s, int j, bool cold, bool woman)
