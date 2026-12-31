@@ -101,6 +101,21 @@ public:
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
     void releaseResources() override {}
+
+    // A block without sound can still bring notes, and a key let go in one must not hang: they wait for the next block that has some. True: nothing more to do now
+    bool bare (int n, juce::MidiBuffer& midi)
+    {
+        if (n == 0) { for (const auto m : midi) waiting.addEvent (m.data, m.numBytes, 0); return true; }
+        if (! waiting.isEmpty()) { waiting.addEvents (midi, 0, n, 0); midi.swapWith (waiting); waiting.clear(); }
+        return false;
+    }
+    // Switched off by the host, an instrument plays on where nobody hears it. Otherwise a key let go in the meantime would hang, and a piece of the old sound would come out when it is switched on again
+    void processBlockBypassed (juce::AudioBuffer<float>& b, juce::MidiBuffer& m) override
+    {
+        if (! acceptsMidi()) { AudioProcessor::processBlockBypassed (b, m); return; }
+        off = true; processBlock (b, m); off = false; fade (b, 1);
+    }
+    void back (juce::AudioBuffer<float>& b) { if (! off && shut > 0) fade (b, -1); }          // the last line of every instrument's processBlock
     int getNumPrograms() override { return juce::jmax (1, (int) presetList.size()); }
     int getCurrentProgram() override { return program; }
     const juce::String getProgramName (int i) override { return juce::isPositiveAndBelow (i, (int) presetList.size()) ? juce::String (presetList[(size_t) i].name) : juce::String(); }
@@ -112,8 +127,11 @@ public:
         program = i;
         // every knob back to its default first, so a preset sounds the same whatever was loaded before it
         for (auto* prm : getParameters())
-            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm); rp != nullptr && ! ofTheSong (rp->paramID)) rp->setValueNotifyingHost (rp->getDefaultValue());
-        for (const auto& [id, v] : presetList[(size_t) i].values) set (id, (float) v);
+            if (auto* rp = dynamic_cast<juce::RangedAudioParameter*> (prm); rp != nullptr)
+            {
+                float to = ofTheSong (rp->paramID) ? rp->getValue() : rp->getDefaultValue(); for (const auto& [id, v] : presetList[(size_t) i].values) if (rp->paramID == id) to = rp->convertTo0to1 ((float) v);
+                if (! juce::exactlyEqual (to, rp->getValue()) || ! ofTheSong (rp->paramID)) rp->setValueNotifyingHost (to);           // once, or a block played meanwhile would hear the default
+            }
     }
 
     void getStateInformation (juce::MemoryBlock& dest) override
@@ -163,6 +181,13 @@ private:
         }
         return l;
     }
+
+    void fade (juce::AudioBuffer<float>& b, int way)
+    {
+        const float step = (float) way / (float) (0.01 * juce::jmax (8000.0, getSampleRate()));
+        for (int i = 0; i < b.getNumSamples(); ++i) { shut = juce::jlimit (0.f, 1.f, shut + step); for (int ch = 0; ch < b.getNumChannels(); ++ch) b.getWritePointer (ch)[i] *= 1 - shut; }
+    }
+    juce::MidiBuffer waiting; bool off = false; float shut = 0;
 
     juce::String name;
     std::vector<Def> defs;

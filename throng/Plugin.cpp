@@ -116,20 +116,20 @@ void Processor::prepareToPlay (double rate, int block)
     if (ok) { engine.gpu->kernel (g_tg_look, sizeof (g_tg_look)); engine.gpu->kernel (g_tg_view, sizeof (g_tg_view)); }
     trouble = ok ? juce::String() : "Throng lives on the graphics card, and could not get one: " + juce::String (tf::Gpu::lastError()) + ".";
     wavs.prepare (rate, isNonRealtime()); hall.prepare (rate); arp.reset();
-    ready = ok; stats.late = 0; pedal = false; kept.fill (false); syllable = -1; quiet = 1; turn = 0;
+    ready = ok; stats.late = 0; gain = -1; pedal = false; kept.fill (false); syllable = -1; quiet = 1; turn = 0;
     basic = engine.latency(); early = engine.early(); setLatencySamples (basic + pickup());
 }
 
 void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int n = b.getNumSamples(); const double rate = getSampleRate();
+    const int n = b.getNumSamples(); const double rate = getSampleRate(); if (bare (n, midi)) return;
     player.run (midi, n, rate, getPlayHead(), isNonRealtime());
     keys.processNextMidiBuffer (midi, 0, n, true);
     wavs.notes (midi, getPlayHead(), isNonRealtime());
     arp.run (midi, n, rate, getPlayHead(), (int) value (pArp), (int) value (pArpRate));
     b.clear();
-    if (! ready || n == 0) return;
+    if (! ready) return;
     const bool ahead = value (pAhead) > 0.5f; engine.ahead (ahead);
     const int says = prompted ? 0 : (int) value (pWords), how = (int) value (pConsonants); const auto& word = words (says); int last = 0; size_t next = 0;
     const auto hear = [&] (int at) { while (prompted && next < told.size() && told[next].at <= at) prompt = told[next++].word; };
@@ -148,8 +148,8 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
         else if (e.isSustainPedalOff()) { pedal = false; for (int k = 0; k < 128; ++k) if (std::exchange (kept[(size_t) k], false)) engine.note (m.samplePosition, k, 0.f); }
         else if (e.isControllerOfType (1)) wheel = (float) e.getControllerValue() / 127.f;
         else if (e.isPitchWheel()) engine.bend ((float) (e.getPitchWheelValue() - 8192) / 8192.f * 2.f);
-        else if (e.isAllSoundOff()) { engine.silence(); kept.fill (false); }
-        else if (e.isAllNotesOff()) { engine.allOff(); kept.fill (false); }
+        else if (e.isAllSoundOff()) { engine.silence(); kept.fill (false); pedal = false; }
+        else if (e.isAllNotesOff()) { kept.fill (false); pedal = false; for (int k = 0; k < 128; ++k) engine.note (m.samplePosition, k, 0.f); }          // in its turn: what was struck before it in this block still sounds
     }
     quiet += (n - last) / rate; if (quiet > 4 && engine.sounding == 0) syllable = -1;            // after a rest the word begins again
     if (says == 4 || says == 5)
@@ -163,7 +163,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
     engine.process (b.getArrayOfWritePointers(), n, isNonRealtime(), controls());
     const auto c = ahead ? engine.sung() : controls(); shownX = c.across; shownY = c.open;          // sung ahead, the hall and the level wait as long as the notes do
     const float h = c.hall; hall.run (b.getWritePointer (0), b.getWritePointer (1), n, h * 0.9f, 1.2f + 3.6f * h, 0.42f);
-    const float to = c.loud;
+    const float to = c.loud; if (gain < 0) gain = to;
     for (int i = 0; i < n; ++i)
     {
         gain += (to - gain) * 0.002f;
@@ -174,7 +174,7 @@ void Processor::processBlock (juce::AudioBuffer<float>& b, juce::MidiBuffer& mid
             x = a < 0.6f ? v : std::copysign (0.6f + 0.38f * std::tanh ((a - 0.6f) / 0.38f), v);
         }
     }
-    wavs.keep (b, isNonRealtime());
+    wavs.keep (b, isNonRealtime()); back (b);
 }
 
 //==============================================================================

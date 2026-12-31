@@ -54,12 +54,12 @@ public:
         for (const auto& [down, up] : p.foot) for (const bool d : { false, true })
         {
             const double x = d ? down : up, t = x + std::ceil ((b.at - x) / p.beats - 1e-9) * p.beats;
-            if (t < end && d != foot) { out.addEvent (juce::MidiMessage::controllerEvent (1, 64, d ? 127 : 0), place (t)); foot = d; }
+            if (t < end - 1e-9 * p.beats && d != foot) { out.addEvent (juce::MidiMessage::controllerEvent (1, 64, d ? 127 : 0), place (t)); foot = d; }
         }
         for (const auto& x : p.notes)
         {
             const double t = x.at + std::ceil ((b.at - x.at) / p.beats - 1e-9) * p.beats;
-            if (t < end && sounding.size() < 60) { out.addEvent (juce::MidiMessage::noteOn (1, x.key, x.vel), place (t)); sounding.push_back ({ x.key, t + x.len }); }
+            if (t < end - 1e-9 * p.beats && sounding.size() < 60) { out.addEvent (juce::MidiMessage::noteOn (1, x.key, x.vel), place (t)); sounding.push_back ({ x.key, t + x.len }); }
         }
         beat = end;
     }
@@ -126,7 +126,7 @@ public:
         static const double lengths[] = { 1, 0.5, 1.0 / 3, 0.25, 1.0 / 6, 0.125 };
         const double each = lengths[juce::jlimit (0, 5, rate)];
         auto b = beatOf (head, sr); if (! b.rolling) b.at = beat;
-        if (std::abs (b.at - beat) > 0.05) next = std::ceil (b.at / each - 1e-6) * each;
+        if (std::abs (b.at - beat) > 0.05 || std::exchange (last, each) != each) next = std::ceil (b.at / each - 1e-6) * each;
         const double end = b.at + n * b.perSample;
         auto place = [&] (double t) { return juce::jlimit (0, n - 1, (int) ((t - b.at) / b.perSample)); };
         for (const auto m : in)
@@ -160,6 +160,6 @@ public:
 private:
     struct Key { int key; float vel; };
     std::vector<Key> held; juce::MidiBuffer out; juce::Random rnd { 11 };
-    double beat = 0, next = 0, off = 0; int ringing = -1, step = 0, was = 0;
+    double beat = 0, next = 0, off = 0, last = 0; int ringing = -1, step = 0, was = 0;
 };
 } // namespace tf

@@ -55,7 +55,7 @@ class Stream
 public:
     Stream (Line& l, Worker& w, Stats& st, int chunkSize, int graceChunks, double sampleRate)
         : line (l), worker (w), stats (st), chunk (chunkSize), grace (graceChunks), chunkMs (chunkSize / sampleRate * 1000.0),
-          pending ((size_t) (graceChunks + 1), -1)
+          pending ((size_t) (graceChunks + 1), kRest)          // nothing has been asked for yet, so nothing is late: the first chunk is not faded in as after a gap
     {
         for (auto& b : in) b.assign ((size_t) chunk, 0.f);
         for (auto& b : out) b.assign ((size_t) chunk, 0.f);
@@ -88,7 +88,7 @@ public:
             const int m = std::min (n - at, chunk - fill);
             for (int c = 0; c < 2; ++c)
             {
-                if (src != nullptr) std::transform (src[c] + at, src[c] + at + m, in[(size_t) c].data() + fill, sane);
+                if (src != nullptr) std::transform (src[c] + at, src[c] + at + m, in[(size_t) c].data() + fill, sane); else std::fill_n (in[(size_t) c].data() + fill, m, 0.f);
                 std::copy_n (out[(size_t) c].data() + fill, m, dst[c] + at);
             }
             fill += m; at += m;
@@ -143,7 +143,7 @@ private:
         }
         else
         {
-            if (count > grace + 1) ++stats.late;
+            ++stats.late;
             const float* dry[] = { went[0].data(), went[1].data() };
             if (! worker.cover (dry, outs)) { for (int i = 0; i < chunk; ++i) { const auto k = again(); for (size_t c = 0; c < 2; ++c) out[c][(size_t) i] = k[c]; } gap = true; }
         }

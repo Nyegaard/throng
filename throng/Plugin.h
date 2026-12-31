@@ -45,7 +45,7 @@ private:
     void parameterChanged (const juce::String&, float) override { triggerAsyncUpdate(); }
     void handleAsyncUpdate() override { const int late = basic + pickup(); if (late != getLatencySamples()) setLatencySamples (late); }
     std::atomic<int> basic { 0 }, early { 0 };               // samples: how late the card's answers are, and what singing ahead adds to that
-    float gain = 0.5f, wheel = 0;
+    float gain = -1, wheel = 0;          // below 0: not known yet, so the first sound has its full level at once
     tf::Arp arp; tf::Verb hall;
     int syllable = -1; double quiet = 1, turn = 0;            // which one; seconds since the last key went down; where the mouth is on its way round
     bool pedal = false; std::array<bool, 128> kept {};      // keys let go while the sustain pedal is down
